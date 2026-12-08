@@ -12,7 +12,7 @@ Quem usa: técnicos e clientes da Produção, no celular, muitas vezes no curral
   Os celulares se atualizam na próxima vez que abrirem o app com internet. Mudança grande: subir `version`.
 
 ## Antes de mandar qualquer mudança
-1. `npm install && npm test` (contas)
+1. `npm install && npm test` (contas e receptor do Drive)
 2. `node ferramentas/montar.js site` (monta e confere referências, ícones, sintaxe e marcadores)
 3. `python3 testes/telas_test.py site testes/saida` (telas, PDF, dados salvos, sem internet e atualização; precisa
    de Playwright e Chrome). Olhar as imagens em `testes/saida` e o PDF gerado.
@@ -22,6 +22,12 @@ Se algo falhar, corrigir antes de publicar. Conta nova: teste novo em `testes/co
 - `index.html`: telas e estilos. `app.js`: base (dados salvos, abas, arroba do dia, instalação, atualização, avisos).
 - `calc.js`: telas de compra e venda. `pesagem.js`: pesagem. `pdf.js`: PDF da pesagem (jsPDF, feito no celular).
 - `contas.js`: todas as contas, sem tela (testadas em `testes/contas.test.js`). `sw.js`: sem internet + atualização.
+- `envio.js` + `config.js`: cada pesagem finalizada vai sozinha para o Google Drive da Produção (fila no celular quando
+  está sem internet). O receptor é `ferramentas/receptor-pesagens.gs`, publicado como App da Web (Apps Script) na conta
+  Google da Produção: pasta "Aplicativo - Pesagens" > pasta da fazenda > PDF, e planilha "Registro de pesagens"
+  (abas Pesagens e Animais). O endereço do receptor fica em `config.js` (`envioUrl`); vazio = envio desligado.
+  O receptor é testado com um Drive de mentira em `testes/receptor.test.js`. Mudou o receptor? O Gustavo precisa
+  colar o código novo no Apps Script e fazer "Implantar > Gerenciar implantações > editar > Nova versão".
 - Binários não ficam no repositório: a logo da Produção está em `img/logo-producao.png.b64` (base64); os ícones são
   gerados por `ferramentas/icones.py`; fontes (Inter, Space Grotesk) e biblioteca do PDF vêm do npm na montagem.
 

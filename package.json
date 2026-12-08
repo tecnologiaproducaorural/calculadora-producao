@@ -4,7 +4,7 @@
   "private": true,
   "description": "Calculadora Produção: compra e venda de gado (arroba, ágio, lucro) e pesagem com PDF. Funciona sem internet.",
   "scripts": {
-    "test": "node testes/contas.test.js",
+    "test": "node testes/contas.test.js && node testes/receptor.test.js",
     "montar": "node ferramentas/montar.js site"
   },
   "dependencies": {
