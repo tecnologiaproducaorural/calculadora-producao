@@ -159,5 +159,59 @@ igual([l2.cab, l2.kgTot, l2.mediaKg, l2.min, l2.max], [2, 870, 435, 410, 460], '
 perto(l2.valor, 870 * 0.5 / 15 * 300, 1e-9, 'valor do lote 2');
 perto(r.lotes.reduce((s, l) => s + l.cab, 0), r.cab, 0, 'soma dos lotes = total');
 
+// ---------- leilão ----------
+// bezerro de 200 kg (50% -> 6,6667 @), referência R$ 400/@ -> R$ 2.666,67 por cabeça
+const baseLei = { papel: 'compra', qtd: 40, peso: 200, rend: 50, ref: { valor: 400, un: 'arr' }, lanceUn: 'parc', nParc: 30, pag: 'vista' };
+let L = C.leilao(Object.assign({}, baseLei));
+igual(L.ok && !L.temLance, true, 'leilão sem lance mostra só o limite');
+perto(L.refCab, 2666.6666666666665, 1e-9, 'referência por cabeça');
+perto(L.lim, 2666.6666666666665 / 30, 1e-9, 'limite por parcela (30x)');
+L = C.leilao(Object.assign({}, baseLei, { lance: 95 }));
+perto(L.cabNominal, 2850, 1e-9, '95 x 30 parcelas = R$ 2.850 por cabeça');
+perto(L.pct, (2850 / 2666.6666666666665 - 1) * 100, 1e-9, 'passou 6,875% da referência');
+igual(L.compensa, false, 'compra acima da referência não compensa');
+perto(L.totalEfetivo, 2850 * 40, 1e-9, 'total do lote');
+perto(L.efetivoKg, 14.25, 1e-9, 'por kg');
+L = C.leilao(Object.assign({}, baseLei, { lance: 85 }));
+igual(L.compensa, true, 'compra abaixo da referência compensa');
+// comissão de 5%: o limite cai
+L = C.leilao(Object.assign({}, baseLei, { lance: 95, com: 5 }));
+perto(L.efetivoCab, 2850 * 1.05, 1e-9, 'custo com comissão');
+perto(L.limCab, 2666.6666666666665 / 1.05, 1e-9, 'limite com comissão');
+const Llim = C.leilao(Object.assign({}, baseLei, { lance: L.lim, com: 5 }));
+perto(Llim.efetivoCab, Llim.refCab, 1e-6, 'no limite, custo = referência');
+// parcelado com juros: 30 parcelas mensais, a 1ª em 30 dias, 1% ao mês
+const fp = C.fatorParcelas(30, 30, 30, 1);
+let somaEsperada = 0; for (let k = 0; k < 30; k++) somaEsperada += 1 / Math.pow(1.01, 1 + k);
+perto(fp, somaEsperada / 30, 1e-12, 'fator das parcelas');
+L = C.leilao(Object.assign({}, baseLei, { lance: 95, com: 5, pag: 'parc', dia1: 30, interv: 30, juros: 1 }));
+perto(L.vistaCab, 2850 * fp, 1e-9, 'parcelas trazidas para à vista');
+const Llim2 = C.leilao(Object.assign({}, baseLei, { lance: L.lim, com: 5, pag: 'parc', dia1: 30, interv: 30, juros: 1 }));
+perto(Llim2.efetivoCab, Llim2.refCab, 1e-6, 'no limite (parcelado com juros), custo = referência');
+// lance por kg e por @
+L = C.leilao(Object.assign({}, baseLei, { lanceUn: 'kg', lance: 14 }));
+perto(L.cabNominal, 2800, 1e-9, 'R$ 14/kg x 200 kg');
+L = C.leilao(Object.assign({}, baseLei, { lanceUn: 'arr', lance: 420 }));
+perto(L.cabNominal, 420 * 200 * 0.5 / 15, 1e-9, 'R$ 420/@');
+perto(L.lim, 400, 1e-9, 'limite por @ = referência');
+// venda: matriz, referência R$ 5.000 por cabeça, 30 parcelas de R$ 160, comissão 3%
+L = C.leilao({ papel: 'venda', qtd: 10, ref: { valor: 5000, un: 'cab' }, lanceUn: 'parc', nParc: 30, pag: 'vista', lance: 160, com: 3 });
+perto(L.efetivoCab, 4800 * 0.97, 1e-9, 'venda: líquido com comissão');
+igual(L.compensa, false, 'venda abaixo da referência não compensa');
+perto(L.limCab, 5000 / 0.97, 1e-9, 'venda: preço mínimo por cabeça');
+perto(L.lim, 5000 / 0.97 / 30, 1e-9, 'venda: mínimo por parcela');
+igual(C.leilao({ papel: 'venda', ref: { valor: 5000, un: 'cab' }, lanceUn: 'parc', nParc: 30, lance: 175, com: 3 }).compensa, true, 'venda acima do mínimo compensa');
+// sem referência da categoria: usa a arroba do dia
+L = C.leilao({ A: 320, peso: 450, rend: 50, lanceUn: 'kg', lance: 14 });
+perto(L.refCab, 320 * 15, 1e-9, 'referência pela arroba do dia');
+igual(L.refFonte, 'arroba do dia', 'mostra de onde veio a referência');
+perto(L.pct, (6300 / 4800 - 1) * 100, 1e-9, '31,25% acima');
+// faltando dados
+igual(C.leilao({ ref: { valor: 400, un: 'arr' }, lanceUn: 'cab', rend: 50 }).falta, ['o peso médio'], 'referência por @ precisa do peso');
+igual(C.leilao({ lanceUn: 'cab', lance: 3000 }).falta, ['a referência da categoria (ou a arroba do dia)'], 'sem referência nenhuma');
+igual(C.leilao({ ref: { valor: 5000, un: 'cab' }, lanceUn: 'parc', lance: 100 }).falta, ['o número de parcelas'], 'parcela sem número de parcelas');
+// referência por cabeça não precisa de peso
+igual(C.leilao({ ref: { valor: 5000, un: 'cab' }, lanceUn: 'cab', lance: 4800 }).ok, true, 'touro/matriz por cabeça sem peso');
+
 console.log(falhas ? `${falhas} de ${n} testes FALHARAM` : `OK: ${n} testes das contas passaram`);
 process.exit(falhas ? 1 : 0);

@@ -165,6 +165,65 @@
     return o;
   }
 
+  /* LEILÃO: parcelas iguais pagas no dia `dia1` e depois a cada `interv` dias, trazidas para à vista com juros ao mês.
+     Devolve a média dos descontos (1 = sem desconto). */
+  function fatorParcelas(n, dia1, interv, juros) {
+    n = Math.round(n);
+    if (!(n >= 1) || !pos(juros)) return 1;
+    var s = 0;
+    for (var k = 0; k < n; k++) s += 1 / Math.pow(1 + juros / 100, (z(dia1) + k * z(interv)) / 30);
+    return s / n;
+  }
+
+  /* LEILÃO: lance cantado x referência da categoria (ou a arroba do dia, se a categoria não tiver referência).
+     Compra: custo = lance à vista + comissão; compensa se ficar até a referência. Venda: líquido = lance à vista − comissão;
+     compensa se ficar acima da referência. O limite é o lance (na unidade cantada) que deixa custo ou líquido igual à referência.
+     e = { A, papel: 'compra'|'venda', qtd, peso, rend, lance, lanceUn: 'cab'|'parc'|'kg'|'arr', nParc,
+           pag: 'vista'|'parc', dia1, interv, juros, com, ref: { valor, un: 'arr'|'cab'|'kg' } } */
+  function leilao(e) {
+    var falta = [], avisos = [];
+    var ref = e.ref || {}, usaRefCat = pos(ref.valor);
+    var refUn = usaRefCat ? ref.un : 'arr';
+    var n = pos(e.nParc) ? Math.round(e.nParc) : NaN;
+    var precisaPeso = e.lanceUn === 'kg' || e.lanceUn === 'arr' || refUn === 'kg' || refUn === 'arr';
+    if (!usaRefCat && !pos(e.A)) return { ok: false, falta: ['a referência da categoria (ou a arroba do dia)'] };
+    if (precisaPeso && !pos(e.peso)) falta.push('o peso médio');
+    if (precisaPeso && (e.lanceUn === 'arr' || refUn === 'arr') && !rendOk(e.rend)) falta.push('o rendimento');
+    if ((e.lanceUn === 'parc' || e.pag === 'parc') && !pos(n)) falta.push('o número de parcelas');
+    if (falta.length) return { ok: false, falta: falta };
+    var q = pos(e.qtd) ? e.qtd : 1;
+    var arr = pos(e.peso) && rendOk(e.rend) ? e.peso * e.rend / 100 / 15 : NaN;
+    var refCab = !usaRefCat ? e.A * arr : (refUn === 'arr' ? ref.valor * arr : (refUn === 'kg' ? ref.valor * e.peso : ref.valor));
+    var f = e.pag === 'parc' ? fatorParcelas(n, e.dia1, e.interv, e.juros) : 1;
+    var c = z(e.com) / 100, compra = e.papel !== 'venda';
+    var den = compra ? f + c : f - c;
+    var limCab = den > 0 ? refCab / den : NaN;
+    function naUnidade(vCab) {
+      if (e.lanceUn === 'parc') return vCab / n;
+      if (e.lanceUn === 'kg') return vCab / e.peso;
+      if (e.lanceUn === 'arr') return vCab / arr;
+      return vCab;
+    }
+    var o = {
+      ok: true, avisos: avisos, q: q, arr: arr, kg: e.peso, f: f, n: n, refCab: refCab, refFonte: usaRefCat ? 'categoria' : 'arroba do dia',
+      refArr: refCab / arr, limCab: limCab, lim: naUnidade(limCab), compra: compra, temLance: pos(e.lance)
+    };
+    if (pos(e.peso) && (e.peso < 30 || e.peso > 1300)) avisos.push('Peso médio de ' + nf(e.peso, 0) + ' kg está fora do comum. Confira.');
+    if (pos(e.juros) && e.pag !== 'parc') avisos.push('Os juros só entram na conta com o pagamento parcelado.');
+    if (!o.temLance) return o;
+    var cab = e.lanceUn === 'parc' ? e.lance * n : (e.lanceUn === 'kg' ? e.lance * e.peso : (e.lanceUn === 'arr' ? e.lance * arr : e.lance));
+    var vista = cab * f, comCab = cab * c;
+    var efetivo = compra ? vista + comCab : vista - comCab;
+    o.cabNominal = cab; o.vistaCab = vista; o.comCab = comCab; o.efetivoCab = efetivo;
+    o.efetivoKg = pos(e.peso) ? efetivo / e.peso : NaN; o.efetivoArr = efetivo / arr;
+    o.dif = efetivo - refCab; o.pct = (efetivo / refCab - 1) * 100;
+    o.compensa = compra ? efetivo <= refCab + 1e-9 : efetivo >= refCab - 1e-9;
+    o.agioBoi = pos(e.A) && isFinite(arr) ? ((efetivo / arr) / e.A - 1) * 100 : NaN;
+    o.totalNominal = cab * q; o.totalEfetivo = efetivo * q; o.totalRef = refCab * q;
+    if (o.pct > 100 || o.pct < -60) avisos.push('Diferença muito grande para a referência (' + nf(o.pct, 1) + '%). Confira a unidade do lance (por cabeça, parcela, kg ou @) e o peso.');
+    return o;
+  }
+
   /* PESAGEM: mesmas contas da planilha "Pesagem_Embarque" (aba Resumo). rend em %, arroba em R$/@ (opcional). */
   function chaveLote(l) { return String(l == null ? '' : l).trim().toUpperCase(); }
   function ordemLote(a, b) {
@@ -202,7 +261,8 @@
 
   var Contas = {
     lerNumero: lerNumero, fatorPrazo: fatorPrazo, animal: animal, compra: compra, venda: venda,
-    resumoPesagem: resumoPesagem, chaveLote: chaveLote, DIAS_MES: DIAS_MES
+    resumoPesagem: resumoPesagem, chaveLote: chaveLote, DIAS_MES: DIAS_MES,
+    leilao: leilao, fatorParcelas: fatorParcelas
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Contas;
   else raiz.Contas = Contas;

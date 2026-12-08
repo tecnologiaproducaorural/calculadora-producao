@@ -20,7 +20,8 @@ Se algo falhar, corrigir antes de publicar. Conta nova: teste novo em `testes/co
 
 ## Estrutura
 - `index.html`: telas e estilos. `app.js`: base (dados salvos, abas, arroba do dia, instalação, atualização, avisos).
-- `calc.js`: telas de compra e venda. `pesagem.js`: pesagem. `pdf.js`: PDF da pesagem (jsPDF, feito no celular).
+- `calc.js`: telas de compra e venda. `leilao.js`: leilão. `pesagem.js`: pesagem. `pdf.js`: PDFs da pesagem e do
+  leilão (jsPDF, feitos no celular). Ordem das abas: Compra, Venda, Leilão, Pesagem (`ABAS` em `app.js`).
 - `contas.js`: todas as contas, sem tela (testadas em `testes/contas.test.js`). `sw.js`: sem internet + atualização.
 - `envio.js` + `config.js`: cada pesagem finalizada vai sozinha para o Google Drive da Produção (fila no celular quando
   está sem internet). O receptor é `ferramentas/receptor-pesagens.gs`, publicado como App da Web (Apps Script) na conta
@@ -28,6 +29,9 @@ Se algo falhar, corrigir antes de publicar. Conta nova: teste novo em `testes/co
   (abas Pesagens e Animais). O endereço do receptor fica em `config.js` (`envioUrl`); vazio = envio desligado.
   O receptor é testado com um Drive de mentira em `testes/receptor.test.js`. Mudou o receptor? O Gustavo precisa
   colar o código novo no Apps Script e fazer "Implantar > Gerenciar implantações > editar > Nova versão".
+  Pesagem não enviada aparece num aviso no alto da tela, com o botão "Enviar agora". O app tenta de novo ao abrir, ao
+  voltar a internet e a cada 5 minutos com ele aberto. Cada pedido de envio tem um número de versão (`v`), para uma
+  resposta atrasada da versão velha não marcar como enviada uma pesagem finalizada de novo.
 - Binários não ficam no repositório: a logo da Produção está em `img/logo-producao.png.b64` (base64); os ícones são
   gerados por `ferramentas/icones.py`; fontes (Inter, Space Grotesk) e biblioteca do PDF vêm do npm na montagem.
 
@@ -37,10 +41,22 @@ Se algo falhar, corrigir antes de publicar. Conta nova: teste novo em `testes/co
 - Prazo: valor × 1 / (1 + juros ao mês) ^ (dias ÷ 30), para comparar com a arroba à vista.
 - Projeção da compra e lucro da venda: ver comentários em `contas.js`. Preço máximo/mínimo = o que zera o lucro.
 - Pesagem: mesmas contas da planilha "Pesagem_Embarque" (aba Resumo): @ = kg × rendimento ÷ 15; valor = @ × arroba.
+  O PDF termina com uma linha só, "Pesado e revisado por <técnico>." (nome preenchido nos dados da pesagem). Sem linhas
+  de assinatura e sem assinatura do motorista (pedido do Gustavo, 08/12/2026).
+- Pesagem grande (até 1.000 animais): a lista mostra os últimos 30, com busca (nº, brinco, lote ou observação) e
+  "Mostrar todos". Histórico: no máximo 60 pesagens e 1,5 milhão de caracteres; para abrir espaço sai a mais antiga
+  JÁ ENVIADA. Pesagem não enviada nunca sai sozinha do histórico.
+- Leilão (`Contas.leilao`): o lance (por cabeça, parcela, kg ou @) vira valor por cabeça. Parcelado com juros: média
+  de 1 / (1 + juros) ^ (dia da parcela ÷ 30). A comissão é sobre o valor do lance: soma no custo de quem compra e sai
+  do líquido de quem vende. Referência por categoria (bezerro, bezerra, garrote, novilha, boi, vaca, touro, matriz),
+  em R$ por @, cabeça ou kg. Categoria sem referência é comparada com a arroba do dia. Limite = lance que empata com
+  a referência (compra: ref ÷ (fator + comissão); venda: ref ÷ (fator − comissão)). Rendimento padrão do leilão: 50%.
 - Só a logo da Produção, nunca logo de cliente. Cores: verde #5A7224, verde claro #83B929, fundo #F6F3EC, laranja #C9731C.
 
 ## Cuidados
 - O repositório é PÚBLICO: nunca colocar dados de clientes, pesagens, planilhas, senhas ou chaves.
-- Os dados de quem usa ficam no celular (localStorage), nas chaves `calcProducao.v1`, `calcProducao.pesagem.v1` e
-  `calcProducao.historico.v1`. Não renomear; se mudar o formato, migrar os dados antigos (ninguém pode perder pesagem).
+- Os dados de quem usa ficam no celular (localStorage), nas chaves `calcProducao.v1` (campos e escolhas),
+  `calcProducao.pesagem.v1` (pesagem atual), `calcProducao.historico.v1` (pesagens finalizadas),
+  `calcProducao.envios.v1` (fila de envio ao Drive) e `calcProducao.leilao.v1` (lotes arrematados ou vendidos).
+  Não renomear; se mudar o formato, migrar os dados antigos (ninguém pode perder pesagem).
 - Textos da tela em português simples, para quem não é da área de tecnologia.

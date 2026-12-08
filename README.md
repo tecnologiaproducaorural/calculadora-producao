@@ -6,19 +6,15 @@ Aplicativo da **Produção Consultoria Rural** para o celular. Funciona sem inte
 
 - **Compra:** compara o preço pedido com a arroba do dia: ágio ou deságio, quanto está ganhando ou perdendo por cabeça e no lote. Frete, comissão e prazo opcionais. Projeção: a compra dá lucro? Preço máximo para empatar.
 - **Venda:** compara a oferta com a arroba do dia, calcula o líquido (descontos, comissão, frete, prazo) e o lucro da venda, com o preço mínimo para não ter prejuízo.
-- **Pesagem:** lote, brinco, peso e observação; conta os animais e faz as médias por lote; valor com a arroba do dia; ao finalizar, gera o PDF (mesmas contas da planilha de embarque).
+- **Leilão:** referência do dia por categoria (bezerro, bezerra, garrote, novilha, boi, vaca, touro, matriz). Conforme o leiloeiro canta o lance (por cabeça, parcela, kg ou @), mostra se compensa ou passou da referência, com comissão e parcelas. Mostra o limite antes do lance e a lista de lotes arrematados, com total e PDF.
+- **Pesagem:** lote, brinco, peso e observação; conta os animais e faz as médias por lote; valor com a arroba do dia; ao finalizar, gera o PDF (mesmas contas da planilha de embarque). Aguenta 1.000 animais, com busca para corrigir qualquer peso. Cada pesagem finalizada vai sozinha para o Google Drive da Produção (sem internet, espera o sinal voltar).
 
 ## Como instalar no celular
 1. Abra o endereço acima no celular (Chrome no Android, Safari no iPhone).
 2. Android: menu **⋮** → **Adicionar à tela inicial** (ou **Instalar app**). iPhone: **Compartilhar** → **Adicionar à Tela de Início**.
 3. Pronto: o ícone da Produção fica na tela inicial. O aplicativo se atualiza sozinho quando é aberto com internet.
 
-Os cálculos e as pesagens ficam no celular de quem usa. Nada é enviado para este repositório.
-
-## Pesagens no Drive da Produção
-Quando o receptor estiver ligado (`config.js`), cada pesagem finalizada vai sozinha para o Google Drive da Produção:
-pasta **Aplicativo - Pesagens** › pasta da fazenda › PDF, e a planilha **Registro de pesagens** (abas Pesagens e Animais).
-Sem internet, a pesagem fica aguardando e vai quando o celular tiver sinal. O receptor é `ferramentas/receptor-pesagens.gs`.
+Os cálculos ficam no celular de quem usa. As pesagens finalizadas vão para o Google Drive da Produção. Nada é enviado para este repositório.
 
 ## Para quem for mexer
 Leia o `CLAUDE.md`. Resumo: `npm install && npm test`, `node ferramentas/montar.js site` e `python3 testes/telas_test.py site testes/saida`. Todo commit na branch `main` é testado e publicado pelo GitHub Actions; se algo falhar, nada é publicado.
