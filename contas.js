@@ -39,8 +39,32 @@
     return preco * a.kg;
   }
 
-  /* Referência da categoria (reposição) por cabeça. ref = { valor, un: 'arr' (R$/@) | 'cab' (R$/cabeça) | 'kg' (R$/kg vivo) }.
-     Sem valor = NaN (aí a comparação é com a arroba do dia). */
+  /* Unidade de um valor em R$ digitado: abaixo de R$ 100 só pode ser por kg vivo; de R$ 100 a R$ 999, por @;
+     de R$ 1.000 para cima, por cabeça. Vazio = ''. */
+  function unidadeProvavel(v) { if (!pos(v)) return ''; return v < 100 ? 'kg' : (v < 1000 ? 'arr' : 'cab'); }
+  /* Campo do alto: a arroba do dia (R$/@ do boi gordo) ou, a partir de R$ 1.000, o valor do animal (R$ por cabeça). */
+  function unidadeBase(v) { return pos(v) && v >= 1000 ? 'cab' : 'arr'; }
+
+  /* Faixas de peso por categoria, em kg vivo (@ = kg ÷ 30, como na reposição). Base: categorias da Scot Consultoria
+     (bezerro de desmama 6 a 6,5 @ e de ano 8 @; garrote 10 @; boi magro 12,5 @; bezerra de desmama 6 @ e de ano 7 @;
+     novilha 9 @; vaca magra 11 @). O corte fica entre uma categoria e a seguinte. Touro e matriz não têm faixa. */
+  var FAIXAS = {
+    bezerro: { sexo: 'm', min: 0, max: 270 }, garrote: { sexo: 'm', min: 270, max: 330 }, boi: { sexo: 'm', min: 330, max: Infinity },
+    bezerra: { sexo: 'f', min: 0, max: 240 }, novilha: { sexo: 'f', min: 240, max: 330 }, vaca: { sexo: 'f', min: 330, max: Infinity }
+  };
+  var FOLGA_FAIXA = 30; // 1 @: só avisa quando o peso sai da faixa com folga
+  function faixaPeso(cat) { return FAIXAS[cat] || null; }
+  /* Confere o peso médio (kg) com a categoria: { ok: true } ou { ok: false, sugestao: a categoria do mesmo sexo pelo peso }. */
+  function conferirFaixa(cat, kg) {
+    var f = FAIXAS[cat];
+    if (!f || !pos(kg) || (kg >= f.min - FOLGA_FAIXA && kg <= f.max + FOLGA_FAIXA)) return { ok: true };
+    var sug = '';
+    Object.keys(FAIXAS).forEach(function (k) { var g = FAIXAS[k]; if (g.sexo === f.sexo && kg >= g.min && kg < g.max) sug = k; });
+    return { ok: false, sugestao: sug };
+  }
+
+  /* Referência por cabeça (na Compra e na Venda, o valor do animal digitado no alto, no lugar da arroba do dia).
+     ref = { valor, un: 'arr' (R$/@) | 'cab' (R$/cabeça) | 'kg' (R$/kg vivo) }. Sem valor = NaN (aí a comparação é com a arroba do dia). */
   function temRef(ref) { return !!ref && pos(ref.valor); }
   function refPorCabeca(ref, a) {
     if (!temRef(ref)) return NaN;
@@ -66,7 +90,7 @@
     if (!o.usaRef) return;
     o.refCab = refCab; o.refArr = refCab / a.arr; o.refUn = e.ref.un;
     o.difRef = valorCab - refCab; o.pctRef = (valorCab / refCab - 1) * 100;
-    if (o.pctRef > 100 || o.pctRef < -50) o.avisos.push('A diferença para a referência está muito grande (' + nf(o.pctRef, 1) + '%). Confira a unidade do preço e da referência (por @, por cabeça ou por kg).');
+    if (o.pctRef > 100 || o.pctRef < -50) o.avisos.push('A diferença para o valor do animal está muito grande (' + nf(o.pctRef, 1) + '%). Confira o preço e o valor do animal (por cabeça).');
   }
 
   function avisosAnimal(avisos, peso, un, rend, onde) {
@@ -85,8 +109,7 @@
   }
 
   /* COMPRA: preço pedido x valor do animal pela arroba do dia. dif > 0 = pagando acima (perdendo).
-     Com e.ref (referência da categoria), o veredito usa difRef e pctRef; o ágio (agio) continua sobre a arroba do dia:
-     na reposição, é o ágio da reposição. */
+     Com e.ref (o valor do animal, por cabeça, digitado no lugar da arroba do dia), o veredito usa difRef e pctRef. */
   function compra(e) {
     var falta = faltaBase(e, 'o preço pedido');
     if (falta.length) return { ok: false, falta: falta };
@@ -153,7 +176,7 @@
   }
 
   /* VENDA: preço oferecido x valor pela arroba do dia. dif > 0 = recebendo acima (ganhando).
-     Com e.ref (referência da categoria), o veredito usa difRef e pctRef (difRef > 0 = acima da referência, ganhando). */
+     Com e.ref (o valor do animal), o veredito usa difRef e pctRef (difRef > 0 = acima do valor do animal, ganhando). */
   function venda(e) {
     var falta = faltaBase(e, 'o preço oferecido');
     if (falta.length) return { ok: false, falta: falta };
@@ -202,15 +225,16 @@
     return s / n;
   }
 
-  /* LEILÃO: lance cantado x referência da categoria (ou a arroba do dia, se a categoria não tiver referência).
+  /* LEILÃO: lance cantado x referência da categoria (ou o campo do alto, se a categoria não tiver referência: a arroba do dia
+     ou, com e.Aun = 'cab', o valor do animal por cabeça).
      Compra: custo = lance à vista + comissão; compensa se ficar até a referência. Venda: líquido = lance à vista − comissão;
      compensa se ficar acima da referência. O limite é o lance (na unidade cantada) que deixa custo ou líquido igual à referência.
-     e = { A, papel: 'compra'|'venda', qtd, peso, rend, lance, lanceUn: 'cab'|'parc'|'kg'|'arr', nParc,
+     e = { A, Aun: 'arr'|'cab', papel: 'compra'|'venda', qtd, peso, rend, lance, lanceUn: 'cab'|'parc'|'kg'|'arr', nParc,
            pag: 'vista'|'parc', dia1, interv, juros, com, ref: { valor, un: 'arr'|'cab'|'kg' } } */
   function leilao(e) {
     var falta = [], avisos = [];
-    var ref = e.ref || {}, usaRefCat = pos(ref.valor);
-    var refUn = usaRefCat ? ref.un : 'arr';
+    var ref = e.ref || {}, usaRefCat = pos(ref.valor), baseCab = e.Aun === 'cab';
+    var refUn = usaRefCat ? ref.un : (baseCab ? 'cab' : 'arr');
     var n = pos(e.nParc) ? Math.round(e.nParc) : NaN;
     var precisaPeso = e.lanceUn === 'kg' || e.lanceUn === 'arr' || refUn === 'kg' || refUn === 'arr';
     if (!usaRefCat && !pos(e.A)) return { ok: false, falta: ['a referência da categoria (ou a arroba do dia)'] };
@@ -220,7 +244,7 @@
     if (falta.length) return { ok: false, falta: falta };
     var q = pos(e.qtd) ? e.qtd : 1;
     var arr = pos(e.peso) && rendOk(e.rend) ? e.peso * e.rend / 100 / 15 : NaN;
-    var refCab = !usaRefCat ? e.A * arr : (refUn === 'arr' ? ref.valor * arr : (refUn === 'kg' ? ref.valor * e.peso : ref.valor));
+    var refCab = !usaRefCat ? (baseCab ? e.A : e.A * arr) : (refUn === 'arr' ? ref.valor * arr : (refUn === 'kg' ? ref.valor * e.peso : ref.valor));
     var f = e.pag === 'parc' ? fatorParcelas(n, e.dia1, e.interv, e.juros) : 1;
     var c = z(e.com) / 100, compra = e.papel !== 'venda';
     var den = compra ? f + c : f - c;
@@ -232,7 +256,7 @@
       return vCab;
     }
     var o = {
-      ok: true, avisos: avisos, q: q, arr: arr, kg: e.peso, f: f, n: n, refCab: refCab, refFonte: usaRefCat ? 'categoria' : 'arroba do dia',
+      ok: true, avisos: avisos, q: q, arr: arr, kg: e.peso, f: f, n: n, refCab: refCab, refFonte: usaRefCat ? 'categoria' : (baseCab ? 'valor do animal' : 'arroba do dia'),
       refArr: refCab / arr, limCab: limCab, lim: naUnidade(limCab), compra: compra, temLance: pos(e.lance)
     };
     if (pos(e.peso) && (e.peso < 30 || e.peso > 1300)) avisos.push('Peso médio de ' + nf(e.peso, 0) + ' kg está fora do comum. Confira.');
@@ -245,7 +269,7 @@
     o.efetivoKg = pos(e.peso) ? efetivo / e.peso : NaN; o.efetivoArr = efetivo / arr;
     o.dif = efetivo - refCab; o.pct = (efetivo / refCab - 1) * 100;
     o.compensa = compra ? efetivo <= refCab + 1e-9 : efetivo >= refCab - 1e-9;
-    o.agioBoi = pos(e.A) && isFinite(arr) ? ((efetivo / arr) / e.A - 1) * 100 : NaN;
+    o.agioBoi = pos(e.A) && !baseCab && isFinite(arr) ? ((efetivo / arr) / e.A - 1) * 100 : NaN;
     o.totalNominal = cab * q; o.totalEfetivo = efetivo * q; o.totalRef = refCab * q;
     if (o.pct > 100 || o.pct < -60) avisos.push('Diferença muito grande para a referência (' + nf(o.pct, 1) + '%). Confira a unidade do lance (por cabeça, parcela, kg ou @) e o peso.');
     return o;
@@ -289,7 +313,8 @@
   var Contas = {
     lerNumero: lerNumero, fatorPrazo: fatorPrazo, animal: animal, compra: compra, venda: venda,
     resumoPesagem: resumoPesagem, chaveLote: chaveLote, DIAS_MES: DIAS_MES,
-    leilao: leilao, fatorParcelas: fatorParcelas, refPorCabeca: refPorCabeca
+    leilao: leilao, fatorParcelas: fatorParcelas, refPorCabeca: refPorCabeca,
+    unidadeProvavel: unidadeProvavel, unidadeBase: unidadeBase, FAIXAS: FAIXAS, faixaPeso: faixaPeso, conferirFaixa: conferirFaixa
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Contas;
   else raiz.Contas = Contas;

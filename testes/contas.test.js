@@ -213,7 +213,7 @@ igual(C.leilao({ ref: { valor: 5000, un: 'cab' }, lanceUn: 'parc', lance: 100 })
 // referência por cabeça não precisa de peso
 igual(C.leilao({ ref: { valor: 5000, un: 'cab' }, lanceUn: 'cab', lance: 4800 }).ok, true, 'touro/matriz por cabeça sem peso');
 
-// ---------- compra e venda comparadas com a referência da categoria (reposição) ----------
+// ---------- compra e venda com referência por cabeça (o valor do animal digitado no alto; contas.js aceita @, cabeça ou kg) ----------
 // bezerra de 197 kg (50% -> 6,5667 @), arroba do dia R$ 375, preço R$ 3.180 por cabeça, referência R$ 3.423 por cabeça
 const arrBz = 197 * 0.5 / 15;
 const baseRep = { A: 375, qtd: 30, peso: 197, pesoUn: 'kg', rend: 50, preco: 3180, precoUn: 'cab' };
@@ -246,6 +246,37 @@ perto(v.agio, (3800 / 3200 - 1) * 100, 1e-9, 'venda: ágio sobre a arroba do dia
 igual(C.compra({ A: 300, peso: 7, pesoUn: 'arr', rend: NaN, preco: 2900, precoUn: 'cab', ref: { valor: 420, un: 'arr' } }).ok, true, 'tudo em @ sem rendimento');
 // referência por kg com peso em @: precisa do rendimento
 igual(C.compra({ A: 300, peso: 7, pesoUn: 'arr', rend: NaN, preco: 2900, precoUn: 'cab', ref: { valor: 14, un: 'kg' } }).falta, ['o rendimento de carcaça'], 'referência por kg com peso em @ pede o rendimento');
+
+// ---------- campo do alto: arroba do dia ou valor do animal (de R$ 1.000 para cima) ----------
+igual(C.unidadeBase(320), 'arr', 'campo do alto: 320 é arroba do dia');
+igual(C.unidadeBase(3423), 'cab', 'campo do alto: 3.423 é valor do animal');
+igual(C.unidadeBase(NaN), 'arr', 'campo do alto vazio');
+c = C.compra({ A: NaN, ref: { valor: 3423, un: 'cab' }, qtd: 30, peso: 197, pesoUn: 'kg', rend: NaN, preco: 3180, precoUn: 'cab' });
+igual(c.ok && c.usaRef, true, 'valor do animal: não precisa da arroba do dia nem do rendimento');
+perto(c.difRef, -243, 1e-9, 'valor do animal: R$ 243 abaixo');
+
+// ---------- unidade reconhecida pelo valor digitado ----------
+igual([12.5, 99.99, 100, 386, 999.99, 1000, 4483.06].map(C.unidadeProvavel), ['kg', 'kg', 'arr', 'arr', 'arr', 'cab', 'cab'], 'por kg abaixo de R$ 100, por @ até R$ 999, por cabeça de R$ 1.000 para cima');
+igual(C.unidadeProvavel(NaN), '', 'vazio fica sem unidade');
+
+// ---------- leilão: categoria sem referência, com o valor do animal no alto ----------
+L = C.leilao({ A: 3000, Aun: 'cab', lanceUn: 'cab', lance: 2800 });
+igual([L.ok, L.refCab, L.refFonte, Number.isNaN(L.agioBoi)], [true, 3000, 'valor do animal', true], 'leilão compara com o valor do animal (sem precisar do peso)');
+perto(L.pct, (2800 / 3000 - 1) * 100, 1e-9, 'leilão: % sobre o valor do animal');
+
+// ---------- faixas de peso (Scot: bezerro 6 a 8 @, garrote 10 @, boi magro 12,5 @; bezerra 6 e 7 @, novilha 9 @, vaca magra 11 @) ----------
+igual(C.faixaPeso('bezerro'), { sexo: 'm', min: 0, max: 270 }, 'faixa do bezerro: até 9 @');
+igual(C.faixaPeso('touro'), null, 'touro sem faixa');
+igual(C.conferirFaixa('bezerro', 240).ok, true, 'bezerro de ano (8 @) cabe');
+igual(C.conferirFaixa('bezerro', 300).ok, true, 'folga de 1 @ antes de avisar');
+igual(C.conferirFaixa('bezerro', 301), { ok: false, sugestao: 'garrote' }, 'bezerro pesado parece garrote');
+igual(C.conferirFaixa('bezerro', 380), { ok: false, sugestao: 'boi' }, 'bezerro de 380 kg parece boi');
+igual(C.conferirFaixa('boi', 200), { ok: false, sugestao: 'bezerro' }, 'boi de 200 kg parece bezerro');
+igual(C.conferirFaixa('novilha', 270).ok, true, 'novilha de 9 @ cabe');
+igual(C.conferirFaixa('novilha', 400), { ok: false, sugestao: 'vaca' }, 'novilha de 400 kg parece vaca (só entre fêmeas)');
+igual(C.conferirFaixa('vaca', 200), { ok: false, sugestao: 'bezerra' }, 'vaca de 200 kg parece bezerra');
+igual(C.conferirFaixa('matriz', 150).ok, true, 'matriz sem faixa: não avisa');
+igual(C.conferirFaixa('garrote', NaN).ok, true, 'sem peso: não avisa');
 
 console.log(falhas ? `${falhas} de ${n} testes FALHARAM` : `OK: ${n} testes das contas passaram`);
 process.exit(falhas ? 1 : 0);

@@ -218,7 +218,7 @@
       var linhas = d.lotes.map(function (l) {
         return [txt(l.lote), d.nomesCat[l.cat] || l.cat, nf(l.qtd, 0), l.peso > 0 ? nf(l.peso, 0) : '-',
           brl(l.lance) + ' ' + (d.unidades[l.lanceUn] || '') + (l.lanceUn === 'parc' && l.n ? ' (' + l.n + 'x)' : ''),
-          brl(l.cabNominal), brl(l.efetivoCab), l.arr > 0 ? brl(l.efetivoCab / l.arr) : '-', brl(l.refCab) + (l.refFonte === 'arroba do dia' ? ' *' : ''),
+          brl(l.cabNominal), brl(l.efetivoCab), l.arr > 0 ? brl(l.efetivoCab / l.arr) : '-', brl(l.refCab) + (l.refFonte && l.refFonte !== 'categoria' ? ' *' : ''),
           (l.pct >= 0 ? '+' : '-') + nf(Math.abs(l.pct)) + '%', brl(l.totalEfetivo)];
       });
       y = tabela(doc, Object.assign({}, base, {
@@ -232,10 +232,12 @@
         columnStyles: { 0: { cellWidth: 16 }, 1: { cellWidth: 22 }, 2: { cellWidth: 13 }, 3: { cellWidth: 17 }, 4: { cellWidth: 46 }, 9: { cellWidth: 17 } },
         didParseCell: function (dd) { dd.cell.styles.halign = dd.column.index <= 1 ? 'left' : 'right'; }
       }));
-      if (d.lotes.some(function (l) { return l.refFonte === 'arroba do dia'; })) {
+      var semRef = d.lotes.filter(function (l) { return l.refFonte && l.refFonte !== 'categoria'; });
+      if (semRef.length) {
+        var pelaArroba = semRef.some(function (l) { return l.refFonte === 'arroba do dia'; }), peloAnimal = semRef.some(function (l) { return l.refFonte === 'valor do animal'; });
         if (y > H - 24) { doc.addPage(); y = 18; }
         doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor.apply(doc, CINZA);
-        doc.text('* Lote sem referência da categoria: comparado com a arroba do dia.', M, y + 5);
+        doc.text('* Lote sem referência da categoria: comparado com ' + (pelaArroba && peloAnimal ? 'a arroba do dia ou com o valor do animal' : (peloAnimal ? 'o valor do animal' : 'a arroba do dia')) + '.', M, y + 5);
       }
       var total = doc.getNumberOfPages(), agora = new Date();
       var gerado = 'Gerado em ' + agora.toLocaleDateString('pt-BR') + ' às ' + agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
