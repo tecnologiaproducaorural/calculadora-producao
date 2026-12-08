@@ -4,9 +4,9 @@ Aplicativo da **Produção Consultoria Rural** para o celular. Funciona sem inte
 
 **Endereço:** https://tecnologiaproducaorural.github.io/calculadora-producao/
 
-- **Compra:** compara o preço pedido com a arroba do dia ou com o preço do dia da categoria (reposição): quanto está ganhando ou perdendo por cabeça e no lote, e o ágio da reposição. Frete, comissão e prazo opcionais. "Vale a pena engordar?": projeção do lucro e preço máximo para empatar.
-- **Venda:** compara a oferta com a arroba do dia ou com o preço do dia da categoria, calcula o líquido (descontos, comissão, frete, prazo) e o lucro da venda, com o preço mínimo para não ter prejuízo.
-- **Leilão:** referência do dia por categoria (bezerro, bezerra, garrote, novilha, boi, vaca, touro, matriz). Conforme o leiloeiro canta o lance (por cabeça, parcela, kg ou @), mostra se compensa ou passou da referência, com comissão e parcelas. Mostra o limite antes do lance e a lista de lotes arrematados, com total e PDF.
+- **Compra:** compara o preço pedido com a arroba do dia ou com o valor do animal (por cabeça, digitado no mesmo campo): quanto está ganhando ou perdendo por cabeça e no lote, e o ágio. O app reconhece se o preço é por cabeça, por @ ou por kg. Frete, comissão e prazo opcionais. "Vale a pena engordar?": projeção do lucro e preço máximo para empatar.
+- **Venda:** compara a oferta com a arroba do dia ou com o valor do animal, calcula o líquido (descontos, comissão, frete, prazo) e o lucro da venda, com o preço mínimo para não ter prejuízo.
+- **Leilão:** referência do dia por categoria (bezerro, bezerra, garrote, novilha, boi, vaca, touro, matriz), com a faixa de peso de cada uma e aviso quando o peso não bate. Conforme o leiloeiro canta o lance (por cabeça, parcela, kg ou @), mostra se compensa ou passou da referência, com comissão e parcelas. Mostra o limite antes do lance e a lista de lotes arrematados, com total e PDF.
 - **Pesagem:** lote, brinco, peso e observação; conta os animais e faz as médias por lote; valor com a arroba do dia; ao finalizar, gera o PDF (mesmas contas da planilha de embarque). Aguenta 1.000 animais, com busca para corrigir qualquer peso. Cada pesagem finalizada vai sozinha para o Google Drive da Produção (sem internet, espera o sinal voltar).
 
 ## Como instalar no celular

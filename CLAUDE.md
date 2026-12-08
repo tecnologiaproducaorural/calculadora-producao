@@ -38,9 +38,18 @@ Se algo falhar, corrigir antes de publicar. Conta nova: teste novo em `testes/co
 ## Regras de negócio (não mudar sem a Produção pedir)
 - Arroba (@) = 15 kg de carcaça. @ por cabeça = kg vivo × rendimento ÷ 15. Reposição usa 50% (peso ÷ 30).
 - Ágio = preço por @ ÷ arroba do dia − 1. Compra acima da arroba do dia = perdendo; venda acima = ganhando.
-- Compra e Venda têm "Comparar com": a arroba do dia ou a referência de uma categoria (quadro "Referências", comum à
-  Compra, à Venda e ao Leilão; campos `lr-*`). Com categoria, ganhando/perdendo é contra a referência e o ágio sobre a
-  arroba do dia aparece como "ágio da reposição". Categoria sem referência volta para a arroba do dia.
+- Campo do alto: a arroba do dia (R$/@ do boi gordo) ou, de R$ 1.000 para cima, o valor do animal (R$ por cabeça;
+  `Contas.unidadeBase`). Com o valor do animal, a Compra e a Venda comparam por cabeça com ele (`e.ref` em contas.js); a
+  pesagem só calcula valor com a arroba (`App.arroba()`). As referências por categoria (campos `lr-*`) ficam só no Leilão:
+  na Compra e na Venda não fazia sentido digitar todas (pedido do Gustavo, 08/12/2026).
+- Unidade automática (campos com `data-auto`: preço da Compra e da Venda e referências do Leilão; `Contas.unidadeProvavel`):
+  abaixo de R$ 100 = por kg, de R$ 100 a R$ 999 = por @, de R$ 1.000 para cima = por cabeça. Enquanto digita, só sobe
+  (kg → @ → cabeça); ao sair do campo (focusout), acerta de vez. Tocar na unidade vale como escolha (`est.unManual`) até
+  apagar o campo. O lance do leilão não é automático (parcela e @ têm valores parecidos).
+- Faixas de peso (`Contas.FAIXAS`, só no Leilão): bezerro até 270 kg, garrote 270 a 330, boi acima de 330; bezerra até 240,
+  novilha 240 a 330, vaca acima de 330 (@ = kg ÷ 30). Base: categorias da Scot Consultoria (bezerro de desmama 6 a 6,5 @ e de
+  ano 8 @; garrote 10 @; boi magro 12,5 @; bezerra 6 e 7 @; novilha 9 @; vaca magra 11 @). O aviso só aparece com 1 @ de folga
+  e sugere a categoria do mesmo sexo, com botão para trocar. Touro e matriz não têm faixa.
 - A projeção da compra ("Vale a pena engordar?") e o lucro da venda ("Quanto custou esse gado?") ficam em quadros
   fechados embaixo do resultado, fora do meio da conta (pedido do Gustavo, 08/12/2026).
 - Prazo: valor × 1 / (1 + juros ao mês) ^ (dias ÷ 30), para comparar com a arroba à vista.
