@@ -9,7 +9,7 @@
     ['boi', 'Boi'], ['vaca', 'Vaca'], ['touro', 'Touro'], ['matriz', 'Matriz']];
   var NOME = {}; CATS.forEach(function (c) { NOME[c[0]] = c[1]; });
   var UN = { cab: 'por cabeça', parc: 'por parcela', kg: 'por kg', arr: 'por @' };
-  var PASSOS = { cab: [20, 50, 100], parc: [1, 2, 5], kg: [0.05, 0.1, 0.5], arr: [1, 5, 10] };
+  var PASSOS = { cab: [10, 20, 50, 100], parc: [1, 2, 5, 10], kg: [0.05, 0.1, 0.25, 0.5], arr: [1, 2, 5, 10] };
   var dados = A.ler(CH, null);
   if (!dados || !Array.isArray(dados.lotes)) dados = { lotes: [] };
   var ultimo = null, pdfAtual = null, passosUn = null;
@@ -44,8 +44,8 @@
     if (passosUn === e.lanceUn) return;
     passosUn = e.lanceUn;
     var p = PASSOS[e.lanceUn] || PASSOS.cab, rot = function (s) { return s % 1 ? nf(s) : nf(s, 0); };
-    $('l-passos').innerHTML = '<button type="button" class="btn sec" data-passo="-' + p[0] + '" aria-label="Diminuir ' + rot(p[0]) + '">− ' + rot(p[0]) + '</button>' +
-      p.map(function (s) { return '<button type="button" class="btn sec" data-passo="' + s + '" aria-label="Aumentar ' + rot(s) + '">+ ' + rot(s) + '</button>'; }).join('');
+    $('l-passos').innerHTML = '<button type="button" class="btn sec" data-passo="-' + p[0] + '" aria-label="Diminuir ' + rot(p[0]) + '">−' + rot(p[0]) + '</button>' +
+      p.map(function (s) { return '<button type="button" class="btn sec" data-passo="' + s + '" aria-label="Aumentar ' + rot(s) + '">+' + rot(s) + '</button>'; }).join('');
   }
 
   function mostrar() {
