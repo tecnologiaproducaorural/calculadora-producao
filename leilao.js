@@ -1,5 +1,5 @@
-/* Tela de LEILÃO: referências por categoria (quadro comum com a Compra e a Venda), condições (comprando ou vendendo, comissão, parcelas, prazo),
-   lance cantado x referência, preço limite antes do lance, lotes arrematados com total e PDF.
+/* Tela de LEILÃO: referências por categoria, condições (comprando ou vendendo, comissão, parcelas, prazo), faixa de peso da
+   categoria (com aviso e botão para trocar), lance cantado x referência, preço limite antes do lance, lotes arrematados com total e PDF.
    As contas ficam em contas.js (Contas.leilao); os campos e as escolhas são salvos por app.js; a lista de lotes, aqui. */
 (function () {
   'use strict';
@@ -18,13 +18,30 @@
   function cat() { return A.est.un['l-cat'] || 'bezerro'; }
   function txtNum(v) { return String(Math.round(v * 100) / 100).replace('.', ','); }
   function ler() {
-    var n = A.num, u = A.est.un, c = cat();
+    var n = A.num, u = A.est.un, c = cat(), b = A.base();
     return {
-      A: n('arrobaDia'), papel: u['l-papel'], qtd: n('l-qtd'), peso: n('l-peso'), rend: n('l-rend'),
+      A: b.valor, Aun: b.un, papel: u['l-papel'], qtd: n('l-qtd'), peso: n('l-peso'), rend: n('l-rend'),
       lance: n('l-lance'), lanceUn: u['l-lanceUn'], nParc: n('l-nparc'), pag: u['l-pag'],
       dia1: n('l-dia1'), interv: n('l-interv'), juros: n('l-juros'), com: n('l-com'),
       ref: { valor: n('lr-' + c), un: u['lr-' + c + 'Un'] }
     };
+  }
+  // faixa de peso da categoria (contas.js: FAIXAS), em @ (peso ÷ 30) e kg
+  function faixaTxt(f) {
+    function arr(kg) { return A.nfx(kg / 30, 1); }
+    if (!f.min) return 'até ' + arr(f.max) + ' @ (' + nf(f.max, 0) + ' kg)';
+    if (!isFinite(f.max)) return 'acima de ' + arr(f.min) + ' @ (' + nf(f.min, 0) + ' kg)';
+    return 'de ' + arr(f.min) + ' a ' + arr(f.max) + ' @ (' + nf(f.min, 0) + ' a ' + nf(f.max, 0) + ' kg)';
+  }
+  function mostrarFaixa(c, peso) {
+    var el = $('l-faixa'), f = Contas.faixaPeso(c);
+    if (!f) { el.hidden = true; el.innerHTML = ''; return; }
+    var conf = Contas.conferirFaixa(c, peso), h = 'Peso de ' + NOME[c].toLowerCase() + ': ' + faixaTxt(f) + '.';
+    el.hidden = false;
+    if (conf.ok || !conf.sugestao) { el.className = 'dica'; el.innerHTML = h; return; }
+    var s = NOME[conf.sugestao].toLowerCase();
+    el.className = 'dica alerta';
+    el.innerHTML = h + ' Com ' + nf(peso, 0) + ' kg (' + A.nfx(peso / 30, 1) + ' @), parece ' + s + '. <button type="button" class="lnk" data-trocar-cat="' + conf.sugestao + '">Trocar para ' + s + '</button>';
   }
   function lanceTxt(v, un, n) {
     return brl(v) + ' ' + UN[un] + (un === 'parc' && n ? ' (' + n + 'x)' : '');
@@ -55,9 +72,11 @@
     $('l-lista-tit').textContent = compra ? 'Lotes arrematados' : 'Lotes vendidos';
     resumos(e);
     passos(e);
+    mostrarFaixa(c, e.peso);
     ultimo = null; det.innerHTML = '';
     if (!r.ok) { el.innerHTML = A.vazio(r.falta); return; }
-    var h = '', un = e.lanceUn, fonte = r.refFonte === 'categoria' ? 'referência ' + NOME[c].toLowerCase() : 'arroba do dia';
+    var h = '', un = e.lanceUn, fonte = r.refFonte === 'categoria' ? 'referência ' + NOME[c].toLowerCase() : r.refFonte;
+    var masc = r.refFonte === 'valor do animal', pela = (masc ? 'pelo ' : 'pela ') + fonte, da = (masc ? 'do ' : 'da ') + fonte;
     var chip = NOME[c] + ($('l-lote').value.trim() ? ' · lote ' + esc($('l-lote').value.trim()) : '') + (r.q > 1 ? ' · ' + A.cabTxt(r.q) : '');
     // limite: o que dá para dar (compra) ou o mínimo para aceitar (venda), na unidade em que o lance é cantado
     if (isFinite(r.lim) && r.lim > 0) {
@@ -66,7 +85,7 @@
       if (un !== 'kg' && e.peso > 0) extra.push(brl(r.limCab / e.peso) + ' por kg');
       if (un !== 'arr' && isFinite(r.arr)) extra.push(brl(r.limCab / r.arr) + ' por @');
       h += '<div class="lim"><div class="t">' + (compra ? 'Pode ir até ' : 'Não venda abaixo de ') + brl(r.lim) + ' ' + UN[un] + '</div>' +
-        '<div class="s">' + (extra.length ? '= ' + extra.join(' · ') + ' · ' : '') + 'pela ' + fonte + (r.f < 1 ? ', com o prazo' : '') + (e.com > 0 ? ', com a comissão' : '') + '</div></div>';
+        '<div class="s">' + (extra.length ? '= ' + extra.join(' · ') + ' · ' : '') + pela + (r.f < 1 ? ', com o prazo' : '') + (e.com > 0 ? ', com a comissão' : '') + '</div></div>';
     } else {
       h += '<div class="aviso">Com essa comissão e esse prazo não dá para calcular o limite. Confira as condições do leilão.</div>';
     }
@@ -76,11 +95,11 @@
     }
     // resultado: título curto (uma linha) para bater o olho; a diferença vem embaixo
     var dCab = Math.abs(r.dif), tipo, titulo, sub;
-    if (Math.abs(r.pct) < 0.05) { tipo = 'empate'; titulo = 'No limite'; sub = 'Igual à ' + fonte + '.'; }
+    if (Math.abs(r.pct) < 0.05) { tipo = 'empate'; titulo = 'No limite'; sub = 'Igual ' + (masc ? 'ao ' : 'à ') + fonte + '.'; }
     else {
       tipo = r.compensa ? 'ganha' : 'perde';
       titulo = r.compensa ? 'Compensa' : (compra ? 'Passou do limite' : 'Abaixo do mínimo');
-      sub = brl(dCab) + ' por cabeça ' + (r.dif < 0 ? 'abaixo' : 'acima') + ' da ' + fonte + ' (' + nf(Math.abs(r.pct)) + '%)' +
+      sub = brl(dCab) + ' por cabeça ' + (r.dif < 0 ? 'abaixo' : 'acima') + ' ' + da + ' (' + nf(Math.abs(r.pct)) + '%)' +
         (r.q > 1 ? ' · ' + brl(dCab * r.q) + ' no lote' : '');
     }
     el.innerHTML = h + A.ver(tipo, chip, titulo, sub) + A.avisos(r.avisos);
@@ -208,6 +227,8 @@
     document.addEventListener('click', function (ev) {
       var b = ev.target.closest ? ev.target.closest('button') : null;
       if (!b) return;
+      var tc = b.getAttribute('data-trocar-cat');
+      if (tc) { A.definirUn('l-cat', tc); return; }
       var passo = b.getAttribute('data-passo');
       if (passo) {
         var atual = A.num('l-lance'), novo = (atual > 0 ? atual : 0) + Number(passo);

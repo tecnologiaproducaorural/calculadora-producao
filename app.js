@@ -11,7 +11,6 @@
     campos: { 'c-rend': '50', 'v-rend': '52', 'p-rend': '52', 'l-rend': '50', 'l-nparc': '30', 'l-dia1': '30', 'l-interv': '30' },
     un: {
       'c-pesoUn': 'kg', 'c-precoUn': 'arr', 'v-pesoUn': 'kg', 'v-precoUn': 'arr', 'p-pesoUn': 'kg', 'p-tempoUn': 'mes',
-      'c-ref': 'arroba', 'v-ref': 'arroba',
       'l-cat': 'bezerro', 'l-lanceUn': 'cab', 'l-papel': 'compra', 'l-pag': 'vista',
       'lr-bezerroUn': 'arr', 'lr-bezerraUn': 'arr', 'lr-garroteUn': 'arr', 'lr-novilhaUn': 'arr',
       'lr-boiUn': 'arr', 'lr-vacaUn': 'arr', 'lr-touroUn': 'cab', 'lr-matrizUn': 'cab'
@@ -33,6 +32,7 @@
   est.campos = Object.assign({}, PADRAO.campos, est.campos || {});
   est.un = Object.assign({}, PADRAO.un, est.un || {});
   est.abertos = est.abertos || {};
+  est.unManual = est.unManual || {}; // unidades escolhidas à mão (aí o app não troca sozinho)
   if (ABAS.indexOf(est.aba) < 0) est.aba = PADRAO.aba;
   var avisouFalhaGravar = false;
   function salvar() {
@@ -54,6 +54,8 @@
   function pctS(x) { return isFinite(x) ? sinal(x) + nf(Math.abs(x)) + '%' : '—'; }
   function cabTxt(q) { var inteiro = Math.round(q) === q; return nf(q, inteiro ? 0 : 1) + (q === 1 ? ' cabeça' : ' cabeças'); }
   function num(id) { var el = $(id); return el ? Contas.lerNumero(el.value) : NaN; }
+  // campo do alto: a arroba do dia (R$/@ do boi gordo) ou, a partir de R$ 1.000, o valor do animal (R$ por cabeça)
+  function base() { var v = num('arrobaDia'); return { valor: v, un: Contas.unidadeBase(v) }; }
   function lista(a) { return a.length <= 1 ? a.join('') : a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1]; }
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function lin(rotulo, valor, cls) { return '<div class="lin' + (cls ? ' ' + cls : '') + '"><span>' + rotulo + '</span><b>' + valor + '</b></div>'; }
@@ -104,36 +106,53 @@
     document.querySelectorAll('input[data-un="' + k + '"]').forEach(function (inp) { var ph = inp.getAttribute('data-ph-' + v); if (ph) inp.placeholder = ph; });
   }
   function ehCampoGeral(el) { return el && el.tagName === 'INPUT' && el.id && !el.hasAttribute('data-pz') && !el.hasAttribute('data-pzr'); }
+  /* Unidade automática (campos com data-auto): pelo valor digitado, o app marca por kg, por @ ou por cabeça.
+     Enquanto digita, só sobe (kg → @ → cabeça), para não ficar trocando a cada número; ao sair do campo, acerta de vez.
+     Se a pessoa toca na unidade, vale a escolha dela até apagar o campo. */
+  var ORDEM_UN = { kg: 0, arr: 1, cab: 2 };
+  function unidadeAuto(inp, final) {
+    var k = inp.getAttribute('data-auto');
+    if (!k || est.unManual[k]) return false;
+    var u = Contas.unidadeProvavel(num(inp.id)), atual = est.un[k];
+    if (!u || u === atual || (!final && ORDEM_UN[u] < ORDEM_UN[atual])) return false;
+    est.un[k] = u;
+    var seg = document.querySelector('.seg[data-un="' + k + '"]'); if (seg) marcarSeg(seg);
+    return true;
+  }
   function aplicarCampos() {
     document.querySelectorAll('input[id]').forEach(function (inp) { if (ehCampoGeral(inp) && est.campos[inp.id] != null) inp.value = est.campos[inp.id]; });
+    document.querySelectorAll('input[data-auto]').forEach(function (inp) { unidadeAuto(inp, true); }); // acerta valores já salvos na unidade errada
     document.querySelectorAll('.seg[data-un]').forEach(marcarSeg);
-    document.querySelectorAll('select[data-un]').forEach(function (s) { var v = est.un[s.getAttribute('data-un')]; if (v != null) s.value = v; });
     document.querySelectorAll('details[id]').forEach(function (d) { if (est.abertos[d.id] != null) d.open = !!est.abertos[d.id]; });
   }
   function definir(id, valor) { var el = $(id); if (el) el.value = valor; est.campos[id] = valor; salvar(); avisar('campos'); }
   function definirUn(k, v) {
     est.un[k] = v;
     var seg = document.querySelector('.seg[data-un="' + k + '"]'); if (seg) marcarSeg(seg);
-    var sel = document.querySelector('select[data-un="' + k + '"]'); if (sel) sel.value = v;
     salvar(); avisar('campos');
   }
   function limparCampos(prefixos) {
     document.querySelectorAll('input[id]').forEach(function (inp) {
       if (!ehCampoGeral(inp)) return;
-      if (prefixos.some(function (p) { return inp.id.indexOf(p) === 0; })) { inp.value = PADRAO.campos[inp.id] || ''; est.campos[inp.id] = inp.value; }
+      if (prefixos.some(function (p) { return inp.id.indexOf(p) === 0; })) {
+        inp.value = PADRAO.campos[inp.id] || ''; est.campos[inp.id] = inp.value;
+        if (inp.hasAttribute('data-auto')) delete est.unManual[inp.getAttribute('data-auto')];
+      }
     });
     salvar(); avisar('campos');
   }
 
   function mostrarQuando() {
-    var el = $('arroba-quando'), v = num('arrobaDia');
+    var el = $('arroba-quando'), b = base(), cab = b.un === 'cab';
+    $('arroba-rot').textContent = cab ? 'Valor do animal' : 'Arroba do dia';
+    $('arroba-suf').textContent = cab ? 'por cabeça' : 'por @';
     el.className = 'dica';
-    if (!(v > 0) || !est.arrobaQuando) { el.textContent = 'Cotação do boi gordo na sua praça.'; return; }
-    var d = new Date(est.arrobaQuando), agora = new Date();
+    if (!(b.valor > 0) || !est.arrobaQuando) { el.textContent = 'Boi gordo (R$ por @) ou valor do animal (R$ por cabeça).'; return; }
+    var d = new Date(est.arrobaQuando), agora = new Date(), antes = cab ? 'Compra e Venda comparam por cabeça. ' : '';
     if (d.toDateString() === agora.toDateString()) {
-      el.textContent = 'Atualizada hoje às ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + '.';
+      el.textContent = antes + (cab ? 'Preenchido' : 'Atualizada') + ' hoje às ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + '.';
     } else {
-      el.textContent = 'Preenchida em ' + d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }) + '. Confira a cotação de hoje.';
+      el.textContent = antes + (cab ? 'Preenchido' : 'Preenchida') + ' em ' + d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }) + '. Confira ' + (cab ? 'o valor' : 'a cotação') + ' de hoje.';
       el.className = 'dica alerta';
     }
   }
@@ -146,7 +165,6 @@
       b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1;
       $('painel-' + a).hidden = !on;
     });
-    var refs = $('d-l-ref'); if (refs) refs.hidden = est.aba === 'pesagem'; // referências por categoria: Compra, Venda e Leilão
     if (!inicio) { salvar(); window.scrollTo({ top: 0 }); }
     avisar('aba');
   }
@@ -214,21 +232,29 @@
     if (!ehCampoGeral(t)) return;
     est.campos[t.id] = t.value;
     if (t.id === 'arrobaDia') { est.arrobaQuando = Date.now(); mostrarQuando(); salvar(); avisar('arroba'); avisar('campos'); return; }
+    if (t.hasAttribute('data-auto')) { if (!t.value.trim()) delete est.unManual[t.getAttribute('data-auto')]; else unidadeAuto(t, false); }
     salvar(); avisar('campos');
   });
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest ? ev.target.closest('button') : null;
     if (!b) return;
     var seg = b.closest('.seg[data-un]');
-    if (seg) { est.un[seg.getAttribute('data-un')] = b.getAttribute('data-v'); marcarSeg(seg); salvar(); avisar('campos'); return; }
+    if (seg) {
+      var k = seg.getAttribute('data-un');
+      est.un[k] = b.getAttribute('data-v');
+      if (document.querySelector('input[data-auto="' + k + '"]')) est.unManual[k] = true; // escolheu à mão: o app não troca mais
+      marcarSeg(seg); salvar(); avisar('campos'); return;
+    }
     if (b.hasAttribute('data-aba')) { trocarAba(b.getAttribute('data-aba')); return; }
     if (b.id === 'inst-fechar') { est.instalarFechado = true; salvar(); $('instalar').hidden = true; return; }
     if (b.id === 'inst-botao' && pedidoInstalar) { pedidoInstalar.prompt(); pedidoInstalar.userChoice.finally(function () { pedidoInstalar = null; mostrarInstalar(); }); }
   });
-  document.addEventListener('change', function (ev) {
-    var s = ev.target;
-    if (!s || s.tagName !== 'SELECT' || !s.hasAttribute('data-un')) return;
-    est.un[s.getAttribute('data-un')] = s.value; salvar(); avisar('campos');
+  // ao sair do campo, a unidade automática acerta de vez (também para baixo: cabeça → @ → kg).
+  // focusout, e não change: se a pessoa volta ao valor de antes, o change não dispara e a unidade ficaria errada
+  document.addEventListener('focusout', function (ev) {
+    var t = ev.target;
+    if (!ehCampoGeral(t) || !t.hasAttribute('data-auto')) return;
+    if (unidadeAuto(t, true)) { salvar(); avisar('campos'); }
   });
   // Enter passa para o próximo campo visível (no celular, o botão "próximo" do teclado)
   document.addEventListener('keydown', function (ev) {
@@ -249,7 +275,7 @@
     lin: lin, ver: ver, avisos: avisos, vazio: vazio, hoje: hoje, hora: hora, dataBR: dataBR,
     toast: toast, doisToques: doisToques, ouvir: ouvir, avisar: avisar, compartilharTexto: compartilharTexto,
     limparCampos: limparCampos, trocarAba: trocarAba, definir: definir, definirUn: definirUn, padraoCampo: function (id) { return PADRAO.campos[id] || ''; },
-    arroba: function () { return num('arrobaDia'); }
+    base: base, arroba: function () { var b = base(); return b.un === 'arr' ? b.valor : NaN; } // só a arroba do dia (R$/@)
   };
 
   // Começo: as telas (calc.js, leilao.js, pesagem.js) se ligam em App antes do DOMContentLoaded e recebem 'iniciar'.

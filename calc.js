@@ -4,34 +4,32 @@
   var A = window.App, $ = A.$, nf = A.nf, brl = A.brl, brlS = A.brlS, pctS = A.pctS, lin = A.lin;
   var ultimo = { compra: null, venda: null };
   var resVisivel = { compra: false, venda: false };
-  var NOMES = { bezerro: 'Bezerro', bezerra: 'Bezerra', garrote: 'Garrote', novilha: 'Novilha', boi: 'Boi', vaca: 'Vaca', touro: 'Touro', matriz: 'Matriz' };
 
-  /* "Comparar com": '@ do dia' ou uma categoria (usa as Referências por categoria, as mesmas do leilão) */
-  function refDe(chave) {
-    var c = A.est.un[chave];
-    if (!NOMES[c]) return null;
-    return { cat: c, valor: A.num('lr-' + c), un: A.est.un['lr-' + c + 'Un'] };
-  }
+  /* Campo do alto: com a arroba do dia, compara com o boi gordo (ágio); com o valor do animal (a partir de R$ 1.000,
+     por cabeça), compara com ele, como referência por cabeça (contas.js: e.ref). */
+  function baseDe() { var b = A.base(); return b.un === 'cab' ? { A: NaN, ref: { valor: b.valor, un: 'cab' } } : { A: b.valor, ref: null }; }
   // valor principal e, embaixo, o detalhe em letra menor (não quebra a linha no celular)
   function duas(principal, detalhe) { return principal + (detalhe ? '<small>' + detalhe + '</small>' : ''); }
-  function notaSemRef(cat) {
-    return '<p class="nota">' + NOMES[cat] + ' sem referência do dia: comparado com a arroba do dia. Preencha em <b>Referências</b> (no alto).</p>';
+  // textos da base da comparação
+  function textosBase(animal) {
+    return animal ? { o: 'o valor do animal', da: 'do valor do animal', ao: 'ao valor do animal', igual: 'No valor do animal' }
+      : { o: 'a arroba do dia', da: 'da arroba do dia', ao: 'à arroba do dia', igual: 'No valor da arroba do dia' };
   }
 
   function lerCompra() {
-    var n = A.num, u = A.est.un;
+    var n = A.num, u = A.est.un, b = baseDe();
     return {
-      A: n('arrobaDia'), qtd: n('c-qtd'), peso: n('c-peso'), pesoUn: u['c-pesoUn'], rend: n('c-rend'),
-      preco: n('c-preco'), precoUn: u['c-precoUn'], frete: n('c-frete'), com: n('c-com'), prazo: n('c-prazo'), juros: n('c-juros'), ref: refDe('c-ref'),
+      A: b.A, ref: b.ref, qtd: n('c-qtd'), peso: n('c-peso'), pesoUn: u['c-pesoUn'], rend: n('c-rend'),
+      preco: n('c-preco'), precoUn: u['c-precoUn'], frete: n('c-frete'), com: n('c-com'), prazo: n('c-prazo'), juros: n('c-juros'),
       proj: { peso: n('p-peso'), pesoUn: u['p-pesoUn'], rend: n('p-rend'), arroba: n('p-arroba'), tempo: n('p-tempo'), tempoUn: u['p-tempoUn'], custo: n('p-custo'), desc: n('p-desc'), mort: n('p-mort') }
     };
   }
   function lerVenda() {
-    var n = A.num, u = A.est.un;
+    var n = A.num, u = A.est.un, b = baseDe();
     return {
-      A: n('arrobaDia'), qtd: n('v-qtd'), peso: n('v-peso'), pesoUn: u['v-pesoUn'], rend: n('v-rend'),
+      A: b.A, ref: b.ref, qtd: n('v-qtd'), peso: n('v-peso'), pesoUn: u['v-pesoUn'], rend: n('v-rend'),
       preco: n('v-preco'), precoUn: u['v-precoUn'], desc: n('v-desc'), com: n('v-com'), frete: n('v-frete'),
-      prazo: n('v-prazo'), juros: n('v-juros'), pago: n('v-pago'), gastos: n('v-gastos'), ref: refDe('v-ref')
+      prazo: n('v-prazo'), juros: n('v-juros'), pago: n('v-pago'), gastos: n('v-gastos')
     };
   }
   function pesoTxt(r) { return nf(r.arr) + ' @' + (isFinite(r.kg) ? ' · ' + nf(r.kg, 0) + ' kg vivo' : ''); }
@@ -46,50 +44,40 @@
       $('res-proj').innerHTML = '<p class="nota">Preencha os dados da compra (acima) para ver a projeção.</p>';
       return;
     }
-    var q = r.q, lote = q > 1, h = '', tipo, titulo, sub, texto = [], cat = e.ref && e.ref.cat, temAgio = isFinite(r.agio);
-    // com referência da categoria, o veredito é contra ela; sem, contra a arroba do dia
-    var base = r.usaRef ? 'referência ' + NOMES[cat].toLowerCase() : 'arroba do dia';
-    var dif = r.usaRef ? r.difRef : r.dif, pct = r.usaRef ? r.pctRef : r.agio;
-    if (Math.abs(pct) < 0.005) { tipo = 'empate'; titulo = r.usaRef ? 'No valor da referência' : 'No valor da arroba do dia'; sub = r.usaRef ? 'Igual à ' + base + '.' : 'Sem ágio nem deságio.'; }
-    else if (dif > 0) { tipo = 'perde'; titulo = 'Perdendo ' + brl(dif) + ' por cabeça'; sub = (r.usaRef ? nf(pct) + '% acima da ' + base : 'Ágio de ' + nf(pct) + '% sobre a arroba do dia') + (lote ? ' · ' + brl(dif * q) + ' no lote' : ''); }
-    else { tipo = 'ganha'; titulo = 'Ganhando ' + brl(-dif) + ' por cabeça'; sub = (r.usaRef ? nf(-pct) + '% abaixo da ' + base : 'Deságio de ' + nf(-pct) + '%: abaixo da arroba do dia') + (lote ? ' · ' + brl(-dif * q) + ' no lote' : ''); }
-    h += A.ver(tipo, 'Comparado à ' + base, titulo, sub);
-    if (cat && !r.usaRef) h += notaSemRef(cat);
+    var q = r.q, lote = q > 1, h = '', tipo, titulo, sub, texto = [];
+    // com o valor do animal no alto, o veredito é contra ele; com a arroba do dia, contra o boi gordo
+    var animal = r.usaRef, tb = textosBase(animal);
+    var dif = animal ? r.difRef : r.dif, pct = animal ? r.pctRef : r.agio;
+    if (Math.abs(pct) < 0.005) { tipo = 'empate'; titulo = tb.igual; sub = 'Sem ágio nem deságio.'; }
+    else if (dif > 0) { tipo = 'perde'; titulo = 'Perdendo ' + brl(dif) + ' por cabeça'; sub = 'Ágio de ' + nf(pct) + '% sobre ' + tb.o + (lote ? ' · ' + brl(dif * q) + ' no lote' : ''); }
+    else { tipo = 'ganha'; titulo = 'Ganhando ' + brl(-dif) + ' por cabeça'; sub = 'Deságio de ' + nf(-pct) + '%: abaixo ' + tb.da + (lote ? ' · ' + brl(-dif * q) + ' no lote' : ''); }
+    h += A.ver(tipo, 'Comparado ' + tb.ao, titulo, sub);
     // só o essencial: a diferença por cabeça e no lote já está no título
     h += '<div class="linhas">';
     h += lin('Preço', duas(brl(r.precoCab) + '/cab', brl(r.precoArr) + '/@'));
     if (r.f < 1) h += lin('À vista equivalente', brl(r.vistaCab) + '/cab');
-    if (r.usaRef) {
-      h += lin('Referência ' + NOMES[cat].toLowerCase(), duas(brl(r.refCab) + '/cab', isFinite(r.refArr) ? brl(r.refArr) + '/@' : ''));
-      if (temAgio) h += lin(r.agio >= 0 ? 'Ágio da reposição' : 'Deságio', duas(pctS(r.agio), 'sobre a @ do dia'));
-    } else {
-      h += lin('Pela arroba do dia', duas(brl(r.mercCab) + '/cab', brl(e.A) + '/@'));
-    }
+    if (animal) h += lin('Valor do animal', duas(brl(r.refCab) + '/cab', isFinite(r.refArr) ? brl(r.refArr) + '/@' : ''));
+    else h += lin('Pela arroba do dia', duas(brl(r.mercCab) + '/cab', brl(e.A) + '/@'));
     h += lin('Peso', pesoTxt(r));
     if (r.extras) {
+      var agioF = animal ? (r.custoCab / r.refCab - 1) * 100 : r.agioFinal;
       h += lin('Custo final (frete e comissão)', duas(brl(r.custoCab) + '/cab', brl(r.custoArr) + '/@'), 'forte');
-      if (isFinite(r.agioFinal)) h += lin('Ágio com frete e comissão', pctS(r.agioFinal));
+      if (isFinite(agioF)) h += lin('Ágio com frete e comissão', pctS(agioF));
     }
     if (lote) h += lin((r.extras ? 'Custo do lote' : 'Total do lote') + ' (' + A.cabTxt(q) + ')', brl((r.extras ? r.custoCab : r.precoCab) * q), 'forte');
     h += '</div>';
     h += A.avisos(r.avisos);
 
     texto.push('Calculadora Produção · Compra');
-    if (r.usaRef) texto.push('Referência ' + NOMES[cat].toLowerCase() + ': ' + brl(r.refCab) + ' por cabeça');
-    if (isFinite(e.A)) texto.push('Arroba do dia: ' + brl(e.A));
+    texto.push(animal ? 'Valor do animal: ' + brl(r.refCab) + ' por cabeça' : 'Arroba do dia: ' + brl(e.A));
     texto.push(A.cabTxt(q) + ' · ' + pesoTxt(r));
     texto.push('Preço: ' + brl(r.precoCab) + ' por cabeça (' + brl(r.precoArr) + '/@)');
-    if (r.usaRef) {
-      texto.push(titulo + ' (' + nf(Math.abs(pct)) + '% ' + (dif > 0 ? 'acima' : 'abaixo') + ' da ' + base + ')');
-      if (temAgio) texto.push((r.agio >= 0 ? 'Ágio da reposição: ' : 'Deságio: ') + nf(Math.abs(r.agio)) + '% sobre a arroba do dia');
-    } else {
-      texto.push('Pela arroba do dia: ' + brl(r.mercCab) + ' por cabeça');
-      texto.push(titulo + ' (' + (r.agio >= 0 ? 'ágio' : 'deságio') + ' de ' + nf(Math.abs(r.agio)) + '%)');
-    }
-    if (lote) texto.push('No lote: ' + brlS(dif * q) + ' em relação à ' + base);
+    if (!animal) texto.push('Pela arroba do dia: ' + brl(r.mercCab) + ' por cabeça');
+    texto.push(titulo + ' (' + (pct >= 0 ? 'ágio' : 'deságio') + ' de ' + nf(Math.abs(pct)) + '%' + (animal ? ' sobre o valor do animal' : '') + ')');
+    if (lote) texto.push('No lote: ' + brlS(dif * q) + ' em relação ' + tb.ao);
     if (r.extras) texto.push('Custo final com frete e comissão: ' + brl(r.custoCab) + ' por cabeça (' + brl(r.custoArr) + '/@)');
 
-    var curto2 = temAgio ? (r.agio >= 0 ? (r.usaRef ? 'Ágio da reposição ' : 'Ágio ') : 'Deságio ') + nf(Math.abs(r.agio)) + '%' : 'Comparado à ' + base;
+    var curto2 = (pct >= 0 ? 'Ágio ' : 'Deságio ') + nf(Math.abs(pct)) + '%';
     var hp = '';
     if (r.proj) {
       var p = r.proj;
@@ -128,8 +116,8 @@
         if (p.pmax > 0) texto.push('Preço máximo para empatar: ' + brl(p.pmax) + ' por cabeça (' + brl(p.pmaxArr) + '/@)');
         curto2 += ' · ' + (tp === 'perde' ? 'prejuízo previsto ' + brl(-p.lucro) : 'lucro previsto ' + brl(p.lucro)) + '/cab.';
       }
-    } else if (!r.usaRef && r.agio > 0) {
-      h += '<p class="nota">Na reposição, ágio sobre o boi gordo é normal: em <b>Comparar com</b>, escolha a categoria.</p>';
+    } else if (!animal && r.agio > 0) {
+      h += '<p class="nota">Na reposição, ágio sobre o boi gordo é normal. Para comparar com o valor de mercado do animal, digite o valor por cabeça no lugar da arroba do dia.</p>';
     }
     $('res-proj').innerHTML = hp || '<p class="nota">Preencha o peso na venda, o tempo e o custo por cabeça para ver se a compra dá lucro.</p>';
     el.innerHTML = h;
@@ -144,23 +132,18 @@
       $('res-lucro').innerHTML = '<p class="nota">Preencha os dados da venda (acima) para ver o lucro.</p>';
       return;
     }
-    var q = r.q, lote = q > 1, h = '', tipo, titulo, sub, texto = [], cat = e.ref && e.ref.cat, temAgio = isFinite(r.agio);
-    var base = r.usaRef ? 'referência ' + NOMES[cat].toLowerCase() : 'arroba do dia';
-    var dif = r.usaRef ? r.difRef : r.dif, pct = r.usaRef ? r.pctRef : r.agio;
-    if (Math.abs(pct) < 0.005) { tipo = 'empate'; titulo = r.usaRef ? 'No valor da referência' : 'No valor da arroba do dia'; sub = r.usaRef ? 'Igual à ' + base + '.' : 'Sem ágio nem deságio.'; }
-    else if (dif > 0) { tipo = 'ganha'; titulo = 'Ganhando ' + brl(dif) + ' por cabeça'; sub = (r.usaRef ? nf(pct) + '% acima da ' + base : 'Ágio de ' + nf(pct) + '% sobre a arroba do dia') + (lote ? ' · ' + brl(dif * q) + ' no lote' : ''); }
-    else { tipo = 'perde'; titulo = 'Perdendo ' + brl(-dif) + ' por cabeça'; sub = (r.usaRef ? nf(-pct) + '% abaixo da ' + base : 'Deságio de ' + nf(-pct) + '%: abaixo da arroba do dia') + (lote ? ' · ' + brl(-dif * q) + ' no lote' : ''); }
-    h += A.ver(tipo, 'Comparado à ' + base, titulo, sub);
-    if (cat && !r.usaRef) h += notaSemRef(cat);
+    var q = r.q, lote = q > 1, h = '', tipo, titulo, sub, texto = [];
+    var animal = r.usaRef, tb = textosBase(animal);
+    var dif = animal ? r.difRef : r.dif, pct = animal ? r.pctRef : r.agio;
+    if (Math.abs(pct) < 0.005) { tipo = 'empate'; titulo = tb.igual; sub = 'Sem ágio nem deságio.'; }
+    else if (dif > 0) { tipo = 'ganha'; titulo = 'Ganhando ' + brl(dif) + ' por cabeça'; sub = 'Ágio de ' + nf(pct) + '% sobre ' + tb.o + (lote ? ' · ' + brl(dif * q) + ' no lote' : ''); }
+    else { tipo = 'perde'; titulo = 'Perdendo ' + brl(-dif) + ' por cabeça'; sub = 'Deságio de ' + nf(-pct) + '%: abaixo ' + tb.da + (lote ? ' · ' + brl(-dif * q) + ' no lote' : ''); }
+    h += A.ver(tipo, 'Comparado ' + tb.ao, titulo, sub);
     h += '<div class="linhas">';
     h += lin('Preço', duas(brl(r.bruto) + '/cab', brl(r.precoArr) + '/@'));
     if (r.f < 1) h += lin('À vista equivalente', brl(r.vista) + '/cab');
-    if (r.usaRef) {
-      h += lin('Referência ' + NOMES[cat].toLowerCase(), duas(brl(r.refCab) + '/cab', isFinite(r.refArr) ? brl(r.refArr) + '/@' : ''));
-      if (temAgio) h += lin(r.agio >= 0 ? 'Ágio' : 'Deságio', duas(pctS(r.agio), 'sobre a @ do dia'));
-    } else {
-      h += lin('Pela arroba do dia', duas(brl(r.merc) + '/cab', brl(e.A) + '/@'));
-    }
+    if (animal) h += lin('Valor do animal', duas(brl(r.refCab) + '/cab', isFinite(r.refArr) ? brl(r.refArr) + '/@' : ''));
+    else h += lin('Pela arroba do dia', duas(brl(r.merc) + '/cab', brl(e.A) + '/@'));
     h += lin('Peso', pesoTxt(r));
     if (r.extras || r.f < 1) {
       if (r.f < 1) {
@@ -173,21 +156,15 @@
     h += A.avisos(r.avisos);
 
     texto.push('Calculadora Produção · Venda');
-    if (r.usaRef) texto.push('Referência ' + NOMES[cat].toLowerCase() + ': ' + brl(r.refCab) + ' por cabeça');
-    if (isFinite(e.A)) texto.push('Arroba do dia: ' + brl(e.A));
+    texto.push(animal ? 'Valor do animal: ' + brl(r.refCab) + ' por cabeça' : 'Arroba do dia: ' + brl(e.A));
     texto.push(A.cabTxt(q) + ' · ' + pesoTxt(r));
     texto.push('Oferta: ' + brl(r.precoArr) + '/@ = ' + brl(r.bruto) + ' por cabeça');
-    if (r.usaRef) {
-      texto.push(titulo + ' (' + nf(Math.abs(pct)) + '% ' + (dif > 0 ? 'acima' : 'abaixo') + ' da ' + base + ')');
-      if (temAgio) texto.push((r.agio >= 0 ? 'Ágio: ' : 'Deságio: ') + nf(Math.abs(r.agio)) + '% sobre a arroba do dia');
-    } else {
-      texto.push('Pela arroba do dia: ' + brl(r.merc) + ' por cabeça');
-      texto.push(titulo + ' (' + (r.agio >= 0 ? 'ágio' : 'deságio') + ' de ' + nf(Math.abs(r.agio)) + '%)');
-    }
-    if (lote) texto.push('No lote: ' + brlS(dif * q) + ' em relação à ' + base);
+    if (!animal) texto.push('Pela arroba do dia: ' + brl(r.merc) + ' por cabeça');
+    texto.push(titulo + ' (' + (pct >= 0 ? 'ágio' : 'deságio') + ' de ' + nf(Math.abs(pct)) + '%' + (animal ? ' sobre o valor do animal' : '') + ')');
+    if (lote) texto.push('No lote: ' + brlS(dif * q) + ' em relação ' + tb.ao);
     if (r.extras) texto.push('Líquido: ' + brl(r.liq) + ' por cabeça' + (lote ? ' (' + brl(r.liq * q) + ' no lote)' : ''));
 
-    var curto2 = temAgio ? (r.agio >= 0 ? 'Ágio ' : 'Deságio ') + nf(Math.abs(r.agio)) + '%' : 'Comparado à ' + base;
+    var curto2 = (pct >= 0 ? 'Ágio ' : 'Deságio ') + nf(Math.abs(pct)) + '%';
     var hl = '';
     if (r.lucro) {
       var L = r.lucro, tp = L.lucro > 0.004 ? 'ganha' : (L.lucro < -0.004 ? 'perde' : 'empate');
