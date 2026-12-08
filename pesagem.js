@@ -1,9 +1,13 @@
 /* Tela de PESAGEM: lote, brinco, peso e observação; contagem e médias por lote; valor com a arroba do dia;
-   finalizar gera o PDF (pdf.js). Mesmas contas da planilha "Pesagem_Embarque" (aba Resumo). Tudo fica salvo no celular. */
+   finalizar gera o PDF (pdf.js). Mesmas contas da planilha "Pesagem_Embarque" (aba Resumo). Tudo fica salvo no celular;
+   a pesagem finalizada vai sozinha para o Drive da Produção (envio.js). */
 (function () {
   'use strict';
   var A = window.App, $ = A.$, nf = A.nf, brl = A.brl, esc = A.esc;
   var CH_ATUAL = 'calcProducao.pesagem.v1', CH_HIST = 'calcProducao.historico.v1', MAX_HIST = 60;
+  var LIMITE_HIST = 1500000;   // tamanho máximo do histórico (caracteres): o Chrome guarda uns 5 milhões, o iPhone pode guardar menos
+  var NA_LISTA = 30;           // a lista mostra os últimos 30 animais (busca e "mostrar todos" acham os outros)
+  var mostrarTodos = false;
   var CAMPOS = ['fazenda', 'data', 'rend', 'tecnico', 'balanca', 'destino'];
 
   function nova(base) {
@@ -30,7 +34,10 @@
     var ok = A.gravar(CH_ATUAL, pz);
     if (!ok && !avisouGravar) { avisouGravar = true; A.toast('Atenção: não deu para salvar a pesagem neste aparelho (memória cheia?). Finalize e baixe o PDF.'); }
   }
-  function salvarHist() { if (!A.gravar(CH_HIST, hist)) A.toast('Não deu para guardar no histórico (memória cheia?). Apague pesagens antigas.'); }
+  function salvarHist() {
+    if (!A.gravar(CH_HIST, hist)) A.toast('Não deu para guardar no histórico (memória cheia?). Apague pesagens antigas.');
+    A.avisar('historico-mudou');
+  }
   function rend() { return Contas.lerNumero(pz.rend); }
   function resumo(p) { p = p || pz; return Contas.resumoPesagem(p.animais, Contas.lerNumero(p.rend), p === pz ? A.arroba() : (p.arroba || NaN)); }
   function arrDe(kg) { var r = rend(); return r > 0 && r < 100 ? kg * r / 100 / 15 : NaN; }
@@ -139,17 +146,29 @@
       h += '<div class="acoes mais"><button type="button" class="btn sec" id="pz-venda">Levar média para a Venda</button></div>';
     }
     $('pz-resumo').innerHTML = h;
-    // lista
     $('pz-lista-tit').textContent = 'Animais pesados' + (r.cab ? ' (' + r.cab + ')' : '');
-    var L = '';
-    for (var i = pz.animais.length - 1; i >= 0; i--) {
-      var a = pz.animais[i], det = [a.lote ? 'lote ' + esc(a.lote) : 'sem lote', a.brinco ? 'brinco ' + esc(a.brinco) : '', a.obs ? esc(a.obs) : ''].filter(Boolean).join(' · ');
+    renderLista();
+    $('pz-finalizar').disabled = !r.cab;
+  }
+  /* Lista: os últimos 30 (rápido mesmo com 1.000 animais); a busca procura nº, brinco, lote ou observação em todos. */
+  function renderLista() {
+    var q = ($('pz-busca').value || '').trim().toUpperCase(), todos = pz.animais, mostra, L = '';
+    $('pz-busca').parentNode.hidden = todos.length < 10 && !q;
+    if (q) {
+      mostra = todos.filter(function (a) {
+        return String(a.n) === q || (a.brinco && a.brinco.toUpperCase().indexOf(q) >= 0) || (a.obs && a.obs.toUpperCase().indexOf(q) >= 0) || Contas.chaveLote(a.lote) === q;
+      });
+    } else mostra = mostrarTodos ? todos : todos.slice(-NA_LISTA);
+    for (var i = mostra.length - 1; i >= 0; i--) {
+      var a = mostra[i], det = [a.lote ? 'lote ' + esc(a.lote) : 'sem lote', a.brinco ? 'brinco ' + esc(a.brinco) : '', a.obs ? esc(a.obs) : ''].filter(Boolean).join(' · ');
       L += '<button type="button" class="animal" data-n="' + a.n + '"><span class="n">' + a.n + '</span><span class="d">' + det + '<small>toque para corrigir ou apagar</small></span><span class="p">' + nf(a.peso, 1) + ' kg<small>' + nf(arrDe(a.peso)) + ' @</small></span></button>';
       if (editando === a.n) L += editor(a);
     }
+    if (q && !mostra.length) L = '<p class="vazio">Nenhum animal com "' + esc($('pz-busca').value.trim()) + '".</p>';
+    else if (!q && todos.length > NA_LISTA) {
+      L += '<button type="button" class="btn sec peq mostrar" id="pz-mostrar">' + (mostrarTodos ? 'Mostrar só os últimos ' + NA_LISTA : 'Mostrar todos os ' + todos.length + ' animais') + '</button>';
+    }
     $('pz-lista').innerHTML = L || '<p class="vazio">A lista aparece aqui conforme você pesa.</p>';
-    $('pz-finalizar').disabled = !r.cab;
-    renderHist();
   }
   function editor(a) {
     return '<div class="editar" id="pz-ed"><div class="grade">' +
@@ -176,12 +195,29 @@
   }
 
   /* ---------- histórico ---------- */
+  function naoEnviada(id) { return !!(A.Envio && A.Envio.pendente && A.Envio.pendente(id)); }
+  /* Para abrir espaço: a pesagem mais antiga que JÁ foi enviada (nunca a atual, nunca uma que ainda não foi enviada). -1 se não há. */
+  function maisAntigaLiberavel(idAtual) {
+    for (var i = hist.length - 1; i >= 0; i--) if (hist[i].id !== idAtual && !naoEnviada(hist[i].id)) return i;
+    return -1;
+  }
   function guardarNoHistorico() {
     var copia = JSON.parse(JSON.stringify(pz)); delete copia.rascunho;
     hist = hist.filter(function (h) { return h.id !== copia.id; });
     hist.unshift(copia);
-    if (hist.length > MAX_HIST) hist = hist.slice(0, MAX_HIST);
-    salvarHist();
+    var tam = hist.map(function (h) { return JSON.stringify(h).length + 1; }), total = tam.reduce(function (s, x) { return s + x; }, 1);
+    var apagadas = 0, i;
+    while ((hist.length > MAX_HIST || total > LIMITE_HIST) && (i = maisAntigaLiberavel(copia.id)) >= 0) {
+      total -= tam[i]; hist.splice(i, 1); tam.splice(i, 1); apagadas++;
+    }
+    while (!A.gravar(CH_HIST, hist)) {
+      i = maisAntigaLiberavel(copia.id);
+      if (i < 0) { A.toast('Memória do celular cheia: baixe o PDF agora. Pesagens ainda não enviadas foram mantidas.'); renderHist(); A.avisar('historico-mudou'); return; }
+      hist.splice(i, 1); apagadas++;
+    }
+    renderHist();
+    A.avisar('historico-mudou');
+    if (apagadas) A.toast(apagadas === 1 ? 'A pesagem mais antiga (já enviada) saiu do histórico para liberar espaço.' : apagadas + ' pesagens antigas (já enviadas) saíram do histórico para liberar espaço.');
   }
   function renderHist() {
     var card = $('pz-hist-card');
@@ -224,7 +260,8 @@
     var arroba = A.arroba(); pz.arroba = arroba > 0 ? arroba : null;
     salvarPz(); guardarNoHistorico(); render();
     var copia = JSON.parse(JSON.stringify(pz)); delete copia.rascunho;
-    gerarPdf(pz, $('pz-finalizar')).then(function (res) { if (res) A.avisar('pesagem-finalizada', { p: copia, pdf: res }); });
+    // entra na fila de envio já (mesmo que o PDF da tela falhe, o envio gera o PDF de novo)
+    A.avisar('pesagem-finalizada', { p: copia, pdfPronto: gerarPdf(pz, $('pz-finalizar')) });
   }
   function baixar() {
     if (!pdfAtual) return;
@@ -258,12 +295,15 @@
         if (k === 'rend' || k === 'data') marcarAlterada();
         pz[k] = t.value; salvarPz(); render(); return;
       }
+      if (t.id === 'pz-busca') { editando = null; renderLista(); return; }
       if (t.hasAttribute && t.getAttribute('data-pzr') && t.getAttribute('data-pzr') !== 'ed') {
         pz.rascunho[t.getAttribute('data-pzr')] = t.value; pendente = null; salvarPz();
         if (t.id === 'pz-lote') render();
       }
     });
     $('pz-peso').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); adicionar(); } });
+    $('pz-busca').setAttribute('data-enter-proprio', '');
+    $('pz-busca').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); this.blur(); } });
     $('pz-add').addEventListener('click', adicionar);
     $('pz-finalizar').addEventListener('click', finalizar);
     $('pz-compartilhar').addEventListener('click', compartilhar);
@@ -281,6 +321,7 @@
       var b = ev.target.closest ? ev.target.closest('button') : null;
       if (!b) return;
       if (b.id === 'pz-desfazer') { desfazer(); return; }
+      if (b.id === 'pz-mostrar') { mostrarTodos = !mostrarTodos; renderLista(); return; }
       if (b.id === 'pz-venda') {
         var r = resumo();
         A.definir('v-qtd', String(r.cab)); A.definir('v-peso', nf(r.mediaKg, 1).replace(/\./g, '')); A.definirUn('v-pesoUn', 'kg');
@@ -300,12 +341,13 @@
         return;
       }
       if ((id = b.getAttribute('data-hapagar'))) {
-        var naoEnviada = A.Envio && A.Envio.pendente && A.Envio.pendente(id);
-        if (naoEnviada) A.toast('Atenção: essa pesagem ainda não foi enviada para a Produção.');
-        A.doisToques('hapagar-' + id, b, naoEnviada ? 'Apagar mesmo?' : 'Confirmar', function () { hist = hist.filter(function (h) { return h.id !== id; }); salvarHist(); renderHist(); A.toast('Pesagem apagada do histórico.'); });
+        var semEnvio = naoEnviada(id);
+        if (semEnvio) A.toast('Atenção: essa pesagem ainda não foi enviada para a Produção.');
+        A.doisToques('hapagar-' + id, b, semEnvio ? 'Apagar mesmo?' : 'Confirmar', function () { hist = hist.filter(function (h) { return h.id !== id; }); salvarHist(); renderHist(); A.toast('Pesagem apagada do histórico.'); });
       }
     });
     render();
+    renderHist();
     if (pz.finalizada) { $('pz-pdf').hidden = true; }
   });
   A.Pesagem = { resumo: resumo, acharHist: acharHist, historico: function () { return hist; }, renderHist: renderHist };

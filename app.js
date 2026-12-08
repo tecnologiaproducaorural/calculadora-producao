@@ -1,5 +1,5 @@
 /* Base do aplicativo: dados salvos no celular, abas, arroba do dia, instalação, atualização automática e avisos.
-   As telas ficam em calc.js (compra e venda) e pesagem.js; as contas em contas.js. */
+   As telas ficam em calc.js (compra e venda), leilao.js e pesagem.js; as contas em contas.js. */
 (function () {
   'use strict';
 
@@ -8,12 +8,19 @@
   var CHAVE = 'calcProducao.v1';
   var PADRAO = {
     aba: 'compra',
-    campos: { 'c-rend': '50', 'v-rend': '52', 'p-rend': '52' },
-    un: { 'c-pesoUn': 'kg', 'c-precoUn': 'arr', 'v-pesoUn': 'kg', 'v-precoUn': 'arr', 'p-pesoUn': 'kg', 'p-tempoUn': 'mes' }
+    campos: { 'c-rend': '50', 'v-rend': '52', 'p-rend': '52', 'l-rend': '50', 'l-nparc': '30', 'l-dia1': '30', 'l-interv': '30' },
+    un: {
+      'c-pesoUn': 'kg', 'c-precoUn': 'arr', 'v-pesoUn': 'kg', 'v-precoUn': 'arr', 'p-pesoUn': 'kg', 'p-tempoUn': 'mes',
+      'l-cat': 'bezerro', 'l-lanceUn': 'cab', 'l-papel': 'compra', 'l-pag': 'vista',
+      'lr-bezerroUn': 'arr', 'lr-bezerraUn': 'arr', 'lr-garroteUn': 'arr', 'lr-novilhaUn': 'arr',
+      'lr-boiUn': 'arr', 'lr-vacaUn': 'arr', 'lr-touroUn': 'cab', 'lr-matrizUn': 'cab'
+    }
   };
+  var ABAS = ['compra', 'venda', 'leilao', 'pesagem'];
   var SUF = {
     peso: { kg: 'kg', arr: '@' }, preco: { arr: 'por @', cab: 'por cab.', kg: 'por kg' },
-    tempo: { mes: 'meses', dia: 'dias' }, custo: { mes: 'por mês', dia: 'por dia' }
+    tempo: { mes: 'meses', dia: 'dias' }, custo: { mes: 'por mês', dia: 'por dia' },
+    lance: { cab: 'por cab.', parc: 'por parcela', kg: 'por kg', arr: 'por @' }
   };
 
   function $(id) { return document.getElementById(id); }
@@ -25,7 +32,7 @@
   est.campos = Object.assign({}, PADRAO.campos, est.campos || {});
   est.un = Object.assign({}, PADRAO.un, est.un || {});
   est.abertos = est.abertos || {};
-  if (['compra', 'venda', 'pesagem'].indexOf(est.aba) < 0) est.aba = PADRAO.aba;
+  if (ABAS.indexOf(est.aba) < 0) est.aba = PADRAO.aba;
   var avisouFalhaGravar = false;
   function salvar() {
     if (!gravar(CHAVE, est) && !avisouFalhaGravar) { avisouFalhaGravar = true; toast('Não deu para salvar neste aparelho (memória cheia ou modo anônimo).'); }
@@ -33,6 +40,13 @@
 
   /* ---------- formatação ---------- */
   function nf(x, d) { if (typeof x !== 'number' || !isFinite(x)) return '—'; d = d == null ? 2 : d; return x.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }); }
+  // número só com as casas que precisa: 5 → "5"; 2,5 → "2,5"; 2,25 → "2,25"
+  function nfx(x, max) {
+    if (typeof x !== 'number' || !isFinite(x)) return '—';
+    max = max == null ? 2 : max;
+    for (var d = 0; d < max; d++) { var m = Math.pow(10, d); if (Math.abs(x * m - Math.round(x * m)) < 1e-9) return nf(x, d); }
+    return nf(x, max);
+  }
   function sinal(x) { return x >= 0.005 ? '+' : (x <= -0.005 ? '−' : ''); }
   function brl(x) { return isFinite(x) ? 'R$ ' + nf(x) : '—'; }
   function brlS(x) { return isFinite(x) ? sinal(x) + 'R$ ' + nf(Math.abs(x)) : '—'; }
@@ -107,7 +121,7 @@
   function mostrarQuando() {
     var el = $('arroba-quando'), v = num('arrobaDia');
     el.className = 'dica';
-    if (!(v > 0) || !est.arrobaQuando) { el.textContent = 'Cotação do boi gordo na sua praça. Vale para a compra, a venda e a pesagem.'; return; }
+    if (!(v > 0) || !est.arrobaQuando) { el.textContent = 'Cotação do boi gordo na sua praça. Vale para a compra, a venda, o leilão e a pesagem.'; return; }
     var d = new Date(est.arrobaQuando), agora = new Date();
     if (d.toDateString() === agora.toDateString()) {
       el.textContent = 'Atualizada hoje às ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + '. Use a mesma base da proposta (à vista ou a prazo, com ou sem Funrural).';
@@ -119,8 +133,8 @@
 
   /* ---------- abas ---------- */
   function trocarAba(aba, inicio) {
-    est.aba = ['compra', 'venda', 'pesagem'].indexOf(aba) >= 0 ? aba : 'compra';
-    ['compra', 'venda', 'pesagem'].forEach(function (a) {
+    est.aba = ABAS.indexOf(aba) >= 0 ? aba : 'compra';
+    ABAS.forEach(function (a) {
       var on = a === est.aba, b = $('aba-' + a);
       b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1;
       $('painel-' + a).hidden = !on;
@@ -218,14 +232,14 @@
 
   window.App = {
     VERSAO: VERSAO, est: est, salvar: salvar, ler: ler, gravar: gravar, $: $,
-    nf: nf, brl: brl, brlS: brlS, pctS: pctS, cabTxt: cabTxt, num: num, lista: lista, esc: esc,
+    nf: nf, nfx: nfx, brl: brl, brlS: brlS, pctS: pctS, cabTxt: cabTxt, num: num, lista: lista, esc: esc,
     lin: lin, ver: ver, avisos: avisos, vazio: vazio, hoje: hoje, hora: hora, dataBR: dataBR,
     toast: toast, doisToques: doisToques, ouvir: ouvir, avisar: avisar, compartilharTexto: compartilharTexto,
     limparCampos: limparCampos, trocarAba: trocarAba, definir: definir, definirUn: definirUn, padraoCampo: function (id) { return PADRAO.campos[id] || ''; },
     arroba: function () { return num('arrobaDia'); }
   };
 
-  // Começo: as telas (calc.js, pesagem.js) se ligam em App antes do DOMContentLoaded e recebem 'iniciar'.
+  // Começo: as telas (calc.js, leilao.js, pesagem.js) se ligam em App antes do DOMContentLoaded e recebem 'iniciar'.
   document.addEventListener('DOMContentLoaded', function () {
     aplicarCampos();
     mostrarQuando();
