@@ -11,6 +11,7 @@
     campos: { 'c-rend': '50', 'v-rend': '52', 'p-rend': '52', 'l-rend': '50', 'l-nparc': '30', 'l-dia1': '30', 'l-interv': '30' },
     un: {
       'c-pesoUn': 'kg', 'c-precoUn': 'arr', 'v-pesoUn': 'kg', 'v-precoUn': 'arr', 'p-pesoUn': 'kg', 'p-tempoUn': 'mes',
+      'c-ref': 'arroba', 'v-ref': 'arroba',
       'l-cat': 'bezerro', 'l-lanceUn': 'cab', 'l-papel': 'compra', 'l-pag': 'vista',
       'lr-bezerroUn': 'arr', 'lr-bezerraUn': 'arr', 'lr-garroteUn': 'arr', 'lr-novilhaUn': 'arr',
       'lr-boiUn': 'arr', 'lr-vacaUn': 'arr', 'lr-touroUn': 'cab', 'lr-matrizUn': 'cab'
@@ -106,10 +107,16 @@
   function aplicarCampos() {
     document.querySelectorAll('input[id]').forEach(function (inp) { if (ehCampoGeral(inp) && est.campos[inp.id] != null) inp.value = est.campos[inp.id]; });
     document.querySelectorAll('.seg[data-un]').forEach(marcarSeg);
+    document.querySelectorAll('select[data-un]').forEach(function (s) { var v = est.un[s.getAttribute('data-un')]; if (v != null) s.value = v; });
     document.querySelectorAll('details[id]').forEach(function (d) { if (est.abertos[d.id] != null) d.open = !!est.abertos[d.id]; });
   }
   function definir(id, valor) { var el = $(id); if (el) el.value = valor; est.campos[id] = valor; salvar(); avisar('campos'); }
-  function definirUn(k, v) { est.un[k] = v; var seg = document.querySelector('.seg[data-un="' + k + '"]'); if (seg) marcarSeg(seg); salvar(); avisar('campos'); }
+  function definirUn(k, v) {
+    est.un[k] = v;
+    var seg = document.querySelector('.seg[data-un="' + k + '"]'); if (seg) marcarSeg(seg);
+    var sel = document.querySelector('select[data-un="' + k + '"]'); if (sel) sel.value = v;
+    salvar(); avisar('campos');
+  }
   function limparCampos(prefixos) {
     document.querySelectorAll('input[id]').forEach(function (inp) {
       if (!ehCampoGeral(inp)) return;
@@ -121,12 +128,12 @@
   function mostrarQuando() {
     var el = $('arroba-quando'), v = num('arrobaDia');
     el.className = 'dica';
-    if (!(v > 0) || !est.arrobaQuando) { el.textContent = 'Cotação do boi gordo na sua praça. Vale para a compra, a venda, o leilão e a pesagem.'; return; }
+    if (!(v > 0) || !est.arrobaQuando) { el.textContent = 'Cotação do boi gordo na sua praça.'; return; }
     var d = new Date(est.arrobaQuando), agora = new Date();
     if (d.toDateString() === agora.toDateString()) {
-      el.textContent = 'Atualizada hoje às ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + '. Use a mesma base da proposta (à vista ou a prazo, com ou sem Funrural).';
+      el.textContent = 'Atualizada hoje às ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + '.';
     } else {
-      el.textContent = 'Preenchida em ' + d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }) + '. Confira a cotação de hoje antes de fechar negócio.';
+      el.textContent = 'Preenchida em ' + d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }) + '. Confira a cotação de hoje.';
       el.className = 'dica alerta';
     }
   }
@@ -139,6 +146,7 @@
       b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1;
       $('painel-' + a).hidden = !on;
     });
+    var refs = $('d-l-ref'); if (refs) refs.hidden = est.aba === 'pesagem'; // referências por categoria: Compra, Venda e Leilão
     if (!inicio) { salvar(); window.scrollTo({ top: 0 }); }
     avisar('aba');
   }
@@ -216,6 +224,11 @@
     if (b.hasAttribute('data-aba')) { trocarAba(b.getAttribute('data-aba')); return; }
     if (b.id === 'inst-fechar') { est.instalarFechado = true; salvar(); $('instalar').hidden = true; return; }
     if (b.id === 'inst-botao' && pedidoInstalar) { pedidoInstalar.prompt(); pedidoInstalar.userChoice.finally(function () { pedidoInstalar = null; mostrarInstalar(); }); }
+  });
+  document.addEventListener('change', function (ev) {
+    var s = ev.target;
+    if (!s || s.tagName !== 'SELECT' || !s.hasAttribute('data-un')) return;
+    est.un[s.getAttribute('data-un')] = s.value; salvar(); avisar('campos');
   });
   // Enter passa para o próximo campo visível (no celular, o botão "próximo" do teclado)
   document.addEventListener('keydown', function (ev) {

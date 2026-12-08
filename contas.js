@@ -39,13 +39,34 @@
     return preco * a.kg;
   }
 
+  /* Referência da categoria (reposição) por cabeça. ref = { valor, un: 'arr' (R$/@) | 'cab' (R$/cabeça) | 'kg' (R$/kg vivo) }.
+     Sem valor = NaN (aí a comparação é com a arroba do dia). */
+  function temRef(ref) { return !!ref && pos(ref.valor); }
+  function refPorCabeca(ref, a) {
+    if (!temRef(ref)) return NaN;
+    if (ref.un === 'cab') return ref.valor;
+    if (ref.un === 'kg') return ref.valor * a.kg;
+    return ref.valor * a.arr;
+  }
+
   function faltaBase(e, nomePreco) {
-    var falta = [];
-    if (!pos(e.A)) falta.push('a arroba do dia');
+    var falta = [], usaRef = temRef(e.ref), refUn = usaRef ? e.ref.un : '';
+    if (!usaRef && !pos(e.A)) falta.push('a arroba do dia');
     if (!pos(e.peso)) falta.push('o peso');
     if (!pos(e.preco)) falta.push(nomePreco);
-    if ((e.pesoUn === 'kg' || e.precoUn === 'kg') && !rendOk(e.rend)) falta.push('o rendimento de carcaça');
+    // o rendimento converte kg em @ (e @ em kg): só é preciso quando alguma conta usa a outra unidade
+    var precisaArr = !usaRef || e.precoUn === 'arr' || refUn === 'arr', precisaKg = e.precoUn === 'kg' || refUn === 'kg';
+    if (((e.pesoUn === 'kg' && precisaArr) || (e.pesoUn === 'arr' && precisaKg)) && !rendOk(e.rend)) falta.push('o rendimento de carcaça');
     return falta;
+  }
+  /* Comparação com a referência da categoria. valorCab: o que se paga (compra) ou recebe (venda) por cabeça, à vista. */
+  function compararRef(o, e, a, valorCab) {
+    var refCab = refPorCabeca(e.ref, a);
+    o.usaRef = isFinite(refCab) && refCab > 0;
+    if (!o.usaRef) return;
+    o.refCab = refCab; o.refArr = refCab / a.arr; o.refUn = e.ref.un;
+    o.difRef = valorCab - refCab; o.pctRef = (valorCab / refCab - 1) * 100;
+    if (o.pctRef > 100 || o.pctRef < -50) o.avisos.push('A diferença para a referência está muito grande (' + nf(o.pctRef, 1) + '%). Confira a unidade do preço e da referência (por @, por cabeça ou por kg).');
   }
 
   function avisosAnimal(avisos, peso, un, rend, onde) {
@@ -63,7 +84,9 @@
     if (pos(e.prazo) && !pos(e.juros)) avisos.push('Você pôs prazo sem juros: o valor a prazo foi comparado como se fosse à vista. Preencha os juros ao mês.');
   }
 
-  /* COMPRA: preço pedido x valor do animal pela arroba do dia. dif > 0 = pagando acima (perdendo). */
+  /* COMPRA: preço pedido x valor do animal pela arroba do dia. dif > 0 = pagando acima (perdendo).
+     Com e.ref (referência da categoria), o veredito usa difRef e pctRef; o ágio (agio) continua sobre a arroba do dia:
+     na reposição, é o ágio da reposição. */
   function compra(e) {
     var falta = faltaBase(e, 'o preço pedido');
     if (falta.length) return { ok: false, falta: falta };
@@ -84,7 +107,8 @@
       custoCab: custoCab, custoArr: custoCab / a.arr, agioFinal: (custoCab / mercCab - 1) * 100
     };
     avisosAnimal(o.avisos, e.peso, e.pesoUn, e.rend, '');
-    avisoAgio(o.avisos, o.agio);
+    compararRef(o, e, a, vistaCab);
+    if (!o.usaRef) avisoAgio(o.avisos, o.agio);
     avisoPrazo(o.avisos, e);
     if (e.proj && pos(e.proj.peso)) o.proj = projecao(e, o);
     return o;
@@ -94,6 +118,7 @@
   function projecao(e, c) {
     var p = e.proj, falta = [];
     if (!pos(p.tempo)) falta.push('o tempo até a venda');
+    if (!pos(p.arroba) && !pos(e.A)) falta.push('a arroba na venda');
     if (p.pesoUn === 'kg' && !rendOk(p.rend)) falta.push('o rendimento na venda');
     if (falta.length) return { ok: false, falta: falta };
     var Av = pos(p.arroba) ? p.arroba : e.A;
@@ -127,7 +152,8 @@
     return o;
   }
 
-  /* VENDA: preço oferecido x valor pela arroba do dia. dif > 0 = recebendo acima (ganhando). */
+  /* VENDA: preço oferecido x valor pela arroba do dia. dif > 0 = recebendo acima (ganhando).
+     Com e.ref (referência da categoria), o veredito usa difRef e pctRef (difRef > 0 = acima da referência, ganhando). */
   function venda(e) {
     var falta = faltaBase(e, 'o preço oferecido');
     if (falta.length) return { ok: false, falta: falta };
@@ -150,7 +176,8 @@
       liq: liq, liqVista: liqVista, liqArr: liqVista / a.arr
     };
     avisosAnimal(o.avisos, e.peso, e.pesoUn, e.rend, '');
-    avisoAgio(o.avisos, o.agio);
+    compararRef(o, e, a, vista);
+    if (!o.usaRef) avisoAgio(o.avisos, o.agio);
     avisoPrazo(o.avisos, e);
     if (z(e.desc) + z(e.com) >= 100) o.avisos.push('Descontos e comissão somam 100% ou mais. Confira.');
     if (pos(e.pago)) {
@@ -262,7 +289,7 @@
   var Contas = {
     lerNumero: lerNumero, fatorPrazo: fatorPrazo, animal: animal, compra: compra, venda: venda,
     resumoPesagem: resumoPesagem, chaveLote: chaveLote, DIAS_MES: DIAS_MES,
-    leilao: leilao, fatorParcelas: fatorParcelas
+    leilao: leilao, fatorParcelas: fatorParcelas, refPorCabeca: refPorCabeca
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Contas;
   else raiz.Contas = Contas;
