@@ -109,7 +109,7 @@
     // dados
     var partes = [pz.fazenda, A.dataBR(pz.data), pz.tecnico].filter(Boolean);
     $('pz-dados-resumo').textContent = partes.length ? partes.join(' · ') : 'fazenda, data, técnico…';
-    $('pz-horas').textContent = 'Início: ' + (pz.horaIni || '—') + ' · Fim: ' + (pz.horaFim || '—') + ' (preenchidos sozinhos: no primeiro animal e ao finalizar)';
+    $('pz-horas').textContent = 'Início ' + (pz.horaIni || '—') + ' · Fim ' + (pz.horaFim || '—') + ' (automático)';
     // contadores
     var loteAtual = Contas.chaveLote($('pz-lote').value), c = '';
     var la = lots.filter(function (l) { return l.chave === loteAtual; })[0];
@@ -125,10 +125,8 @@
       h += A.lin('Peso total', nf(r.kgTot, 1) + ' kg · ' + nf(r.arrTot) + ' @');
       h += A.lin('Média por cabeça', nf(r.mediaKg, 1) + ' kg · ' + nf(r.mediaArr) + ' @', 'forte');
       h += A.lin('Mais leve · mais pesado', nf(r.min, 1) + ' kg · ' + nf(r.max, 1) + ' kg');
-      h += A.lin('Rendimento usado', isFinite(r.rend) ? nf(r.rend, 1) + '%' : 'preencha nos dados');
+      if (!isFinite(r.rend)) h += A.lin('Rendimento', 'preencha nos dados');
       if (isFinite(r.arroba)) {
-        h += A.lin('Arroba do dia', brl(r.arroba));
-        h += A.lin('Equivale por kg vivo', brl(r.precoKg));
         h += A.lin('Valor total', brl(r.valorTot), 'forte');
         h += A.lin('Valor médio por cabeça', brl(r.valorCab));
       }
@@ -147,6 +145,7 @@
     }
     $('pz-resumo').innerHTML = h;
     $('pz-lista-tit').textContent = 'Animais pesados' + (r.cab ? ' (' + r.cab + ')' : '');
+    $('pz-lista-dica').hidden = !r.cab;
     renderLista();
     $('pz-finalizar').disabled = !r.cab;
   }
@@ -161,7 +160,7 @@
     } else mostra = mostrarTodos ? todos : todos.slice(-NA_LISTA);
     for (var i = mostra.length - 1; i >= 0; i--) {
       var a = mostra[i], det = [a.lote ? 'lote ' + esc(a.lote) : 'sem lote', a.brinco ? 'brinco ' + esc(a.brinco) : '', a.obs ? esc(a.obs) : ''].filter(Boolean).join(' · ');
-      L += '<button type="button" class="animal" data-n="' + a.n + '"><span class="n">' + a.n + '</span><span class="d">' + det + '<small>toque para corrigir ou apagar</small></span><span class="p">' + nf(a.peso, 1) + ' kg<small>' + nf(arrDe(a.peso)) + ' @</small></span></button>';
+      L += '<button type="button" class="animal" data-n="' + a.n + '"><span class="n">' + a.n + '</span><span class="d">' + det + '</span><span class="p">' + nf(a.peso, 1) + ' kg<small>' + nf(arrDe(a.peso)) + ' @</small></span></button>';
       if (editando === a.n) L += editor(a);
     }
     if (q && !mostra.length) L = '<p class="vazio">Nenhum animal com "' + esc($('pz-busca').value.trim()) + '".</p>';

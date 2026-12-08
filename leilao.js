@@ -1,4 +1,4 @@
-/* Tela de LEILÃO: referências do dia por categoria, condições (comprando ou vendendo, comissão, parcelas, prazo),
+/* Tela de LEILÃO: referências por categoria (quadro comum com a Compra e a Venda), condições (comprando ou vendendo, comissão, parcelas, prazo),
    lance cantado x referência, preço limite antes do lance, lotes arrematados com total e PDF.
    As contas ficam em contas.js (Contas.leilao); os campos e as escolhas são salvos por app.js; a lista de lotes, aqui. */
 (function () {
@@ -32,7 +32,7 @@
 
   function resumos(e) {
     var feitas = CATS.filter(function (c) { return A.num('lr-' + c[0]) > 0; }).length;
-    $('l-ref-resumo').textContent = feitas ? feitas + ' de 8 preenchidas' : 'preencha antes de começar';
+    $('l-ref-resumo').textContent = feitas ? feitas + ' de 8 preenchidas' : 'nenhuma preenchida';
     var partes = [e.papel === 'venda' ? 'vendendo' : 'comprando'];
     if (e.com > 0) partes.push('comissão ' + A.nfx(e.com) + '%');
     partes.push(e.pag === 'parc' ? (e.nParc > 0 ? nf(e.nParc, 0) + ' parcelas' : 'parcelado') : 'à vista');
@@ -195,8 +195,6 @@
 
   /* ---------- ligações ---------- */
   A.ouvir('iniciar', function () {
-    var algumaRef = CATS.some(function (c) { return A.num('lr-' + c[0]) > 0; });
-    if (A.est.abertos['d-l-ref'] == null) $('d-l-ref').open = !algumaRef;
     $('l-arrematei').addEventListener('click', arrematar);
     $('l-proximo').addEventListener('click', function () { limparLote(); A.toast('Pronto para o próximo lote.'); });
     $('l-pdf').addEventListener('click', gerarPdf);
