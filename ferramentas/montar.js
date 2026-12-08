@@ -40,12 +40,10 @@ if (SAIDA === RAIZ) { console.error('ERRO: a pasta de saída não pode ser a rai
 fs.rmSync(SAIDA, { recursive: true, force: true });
 fs.mkdirSync(SAIDA, { recursive: true });
 
-// 1. aplicativo
-const APP = ['index.html', 'app.js', 'calc.js', 'pesagem.js', 'pdf.js', 'contas.js', 'manifest.webmanifest', 'sw.js'];
-for (const f of APP) {
-  if (!fs.existsSync(path.join(RAIZ, f))) erro('falta o arquivo ' + f);
-  else copiar(path.join(RAIZ, f), f);
-}
+// 1. aplicativo: todos os .html, .js e .webmanifest da raiz
+const APP = fs.readdirSync(RAIZ).filter((f) => /\.(html|js|webmanifest)$/.test(f)).sort();
+for (const f of ['index.html', 'app.js', 'contas.js', 'manifest.webmanifest', 'sw.js']) if (APP.indexOf(f) < 0) erro('falta o arquivo ' + f);
+for (const f of APP) copiar(path.join(RAIZ, f), f);
 
 // 2. bibliotecas e fontes (de node_modules, na versão exata do package.json)
 const NM = path.join(RAIZ, 'node_modules');

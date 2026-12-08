@@ -1,0 +1,163 @@
+/* Testes das contas. Rodar: node testes/contas.test.js  (sai com erro se alguma conta não bater) */
+'use strict';
+const assert = require('assert');
+const C = require('../contas.js');
+
+let n = 0, falhas = 0;
+function perto(atual, esperado, tol, nome) {
+  n++;
+  const ok = Math.abs(atual - esperado) <= (tol == null ? 1e-6 : tol);
+  if (!ok) { falhas++; console.error('FALHOU', nome, '-> deu', atual, 'esperado', esperado); }
+}
+function igual(atual, esperado, nome) {
+  n++;
+  try { assert.deepStrictEqual(atual, esperado); } catch (e) { falhas++; console.error('FALHOU', nome, '-> deu', JSON.stringify(atual), 'esperado', JSON.stringify(esperado)); }
+}
+
+// ---------- leitura de números ----------
+igual(C.lerNumero('452,5'), 452.5, 'vírgula decimal');
+igual(C.lerNumero('1.234,56'), 1234.56, 'milhar com ponto e decimal com vírgula');
+igual(C.lerNumero('1.200'), 1200, 'milhar com ponto');
+igual(C.lerNumero('320.50'), 320.5, 'ponto decimal');
+igual(C.lerNumero('R$ 3.900,00'), 3900, 'com R$');
+igual(C.lerNumero('50%'), 50, 'com %');
+igual(C.lerNumero(',5'), 0.5, 'só decimal');
+igual(Number.isNaN(C.lerNumero('')), true, 'vazio');
+igual(Number.isNaN(C.lerNumero('abc')), true, 'texto');
+igual(Number.isNaN(C.lerNumero('1,2,3')), true, 'duas vírgulas');
+
+// ---------- compra: 10 garrotes de 360 kg, rendimento 50%, R$ 3.900/cab, arroba R$ 320 ----------
+const baseCompra = { A: 320, qtd: 10, peso: 360, pesoUn: 'kg', rend: 50, preco: 3900, precoUn: 'cab' };
+let c = C.compra(baseCompra);
+igual(c.ok, true, 'compra ok');
+perto(c.arr, 12, 1e-9, '@ por cabeça = 360 x 0,5 / 15');
+perto(c.precoArr, 325, 1e-9, 'preço por @');
+perto(c.mercCab, 3840, 1e-9, 'valor pela arroba do dia');
+perto(c.dif, 60, 1e-9, 'pagando R$ 60 acima');
+perto(c.agio, 1.5625, 1e-9, 'ágio 1,5625%');
+igual(c.extras, false, 'sem extras');
+
+// mesmo preço digitado por @ e por kg
+perto(C.compra(Object.assign({}, baseCompra, { preco: 325, precoUn: 'arr' })).precoCab, 3900, 1e-9, 'preço por @ vira R$ 3.900/cab');
+perto(C.compra(Object.assign({}, baseCompra, { preco: 3900 / 360, precoUn: 'kg' })).precoCab, 3900, 1e-9, 'preço por kg vira R$ 3.900/cab');
+// peso digitado em @
+perto(C.compra(Object.assign({}, baseCompra, { peso: 12, pesoUn: 'arr' })).kg, 360, 1e-9, '12 @ a 50% = 360 kg');
+
+// frete R$ 1.000 no lote e comissão 2%
+c = C.compra(Object.assign({}, baseCompra, { frete: 1000, com: 2 }));
+perto(c.freteCab, 100, 1e-9, 'frete por cabeça');
+perto(c.comCab, 78, 1e-9, 'comissão por cabeça');
+perto(c.custoCab, 4078, 1e-9, 'custo final por cabeça');
+perto(c.custoArr, 4078 / 12, 1e-9, 'custo final por @');
+perto(c.agioFinal, (4078 / 3840 - 1) * 100, 1e-9, 'ágio com frete e comissão');
+
+// prazo 30 dias a 1% ao mês
+c = C.compra(Object.assign({}, baseCompra, { prazo: 30, juros: 1 }));
+perto(c.vistaCab, 3900 / 1.01, 1e-9, 'à vista equivalente');
+perto(c.dif, 3900 / 1.01 - 3840, 1e-9, 'diferença com prazo');
+// prazo sem juros: não muda e avisa
+c = C.compra(Object.assign({}, baseCompra, { prazo: 30 }));
+perto(c.vistaCab, 3900, 1e-9, 'prazo sem juros não muda');
+igual(c.avisos.some(a => a.indexOf('prazo sem juros') >= 0), true, 'aviso de prazo sem juros');
+
+// faltando dados
+igual(C.compra({ A: 320, peso: 360, pesoUn: 'kg', rend: 50, precoUn: 'cab' }).falta, ['o preço pedido'], 'falta o preço');
+igual(C.compra({ peso: 360, pesoUn: 'kg', rend: 0, preco: 1, precoUn: 'cab' }).falta, ['a arroba do dia', 'o rendimento de carcaça'], 'falta arroba e rendimento');
+// erro comum: peso em kg com "@" marcado
+igual(C.compra(Object.assign({}, baseCompra, { peso: 360, pesoUn: 'arr' })).avisos.some(a => a.indexOf('não está em kg') >= 0), true, 'aviso de @ demais');
+// erro comum: preço por cabeça digitado como se fosse por @
+igual(C.compra(Object.assign({}, baseCompra, { preco: 3900, precoUn: 'arr' })).avisos.some(a => a.indexOf('muito grande') >= 0), true, 'aviso de unidade do preço');
+
+// ---------- projeção: vende com 540 kg, rend 54%, arroba do dia, 12 meses, R$ 120/mês, descontos 1,5%, mortalidade 1% ----------
+c = C.compra(Object.assign({}, baseCompra, {
+  proj: { peso: 540, pesoUn: 'kg', rend: 54, arroba: NaN, tempo: 12, tempoUn: 'mes', custo: 120, desc: 1.5, mort: 1 }
+}));
+const p = c.proj;
+igual(p.ok, true, 'projeção ok');
+perto(p.arr, 19.44, 1e-9, '@ na venda');
+perto(p.Av, 320, 1e-9, 'usa a arroba do dia');
+perto(p.bruto, 6220.8, 1e-9, 'venda bruta');
+perto(p.desc, 93.312, 1e-9, 'descontos');
+perto(p.mort, 61.27488, 1e-9, 'mortalidade');
+perto(p.receita, 6066.21312, 1e-9, 'receita esperada');
+perto(p.manut, 1440, 1e-9, 'custo até a venda');
+perto(p.custoTot, 5340, 1e-9, 'custo total');
+perto(p.lucro, 726.21312, 1e-9, 'lucro por cabeça');
+perto(p.lucroMes, 726.21312 / 12, 1e-9, 'lucro por mês');
+perto(p.rentMes, 726.21312 / 5340 / 12 * 100, 1e-9, 'rentabilidade ao mês');
+perto(p.arrProd, 7.44, 1e-9, '@ produzidas');
+perto(p.custoArrProd, 1440 / 7.44, 1e-9, 'custo da @ produzida');
+perto(p.gmd, 180 / 365.25, 1e-9, 'ganho de peso por dia');
+perto(p.pmax, 4626.21312, 1e-9, 'preço máximo para empatar');
+perto(p.agioMax, (4626.21312 / 3840 - 1) * 100, 1e-9, 'ágio máximo');
+// conferência: comprando no preço máximo, o lucro fica zero
+const cmax = C.compra(Object.assign({}, baseCompra, { preco: p.pmax, proj: c.proj && { peso: 540, pesoUn: 'kg', rend: 54, tempo: 12, tempoUn: 'mes', custo: 120, desc: 1.5, mort: 1 } }));
+perto(cmax.proj.lucro, 0, 1e-6, 'lucro zero no preço máximo');
+// preço máximo com frete, comissão e prazo
+const cx = C.compra(Object.assign({}, baseCompra, { frete: 1000, com: 2, prazo: 60, juros: 1.2,
+  proj: { peso: 540, pesoUn: 'kg', rend: 54, tempo: 365, tempoUn: 'dia', custo: 4, desc: 1.5, mort: 0 } }));
+const cx2 = C.compra(Object.assign({}, baseCompra, { preco: cx.proj.pmax, frete: 1000, com: 2, prazo: 60, juros: 1.2,
+  proj: { peso: 540, pesoUn: 'kg', rend: 54, tempo: 365, tempoUn: 'dia', custo: 4, desc: 1.5, mort: 0 } }));
+perto(cx2.proj.lucro, 0, 1e-6, 'lucro zero no preço máximo (com frete, comissão e prazo)');
+perto(cx.proj.manut, 1460, 1e-9, 'custo por dia x dias');
+perto(cx.proj.meses, 365 / (365.25 / 12), 1e-9, 'dias em meses');
+// projeção incompleta
+igual(C.compra(Object.assign({}, baseCompra, { proj: { peso: 540, pesoUn: 'kg', rend: 54 } })).proj.falta, ['o tempo até a venda'], 'projeção sem tempo');
+
+// ---------- venda: 20 bois de 540 kg, rend 54%, oferta R$ 315/@, arroba do dia R$ 320 ----------
+const baseVenda = { A: 320, qtd: 20, peso: 540, pesoUn: 'kg', rend: 54, preco: 315, precoUn: 'arr' };
+let v = C.venda(baseVenda);
+perto(v.arr, 19.44, 1e-9, '@ por cabeça na venda');
+perto(v.bruto, 6123.6, 1e-9, 'bruto por cabeça');
+perto(v.merc, 6220.8, 1e-9, 'pela arroba do dia');
+perto(v.dif, -97.2, 1e-9, 'perdendo R$ 97,20');
+perto(v.agio, -1.5625, 1e-9, 'deságio 1,5625%');
+v = C.venda(Object.assign({}, baseVenda, { desc: 1.5, pago: 3900, gastos: 1440 }));
+perto(v.desc, 91.854, 1e-9, 'descontos na venda');
+perto(v.liq, 6031.746, 1e-9, 'líquido por cabeça');
+perto(v.liqArr, 6031.746 / 19.44, 1e-9, 'líquido por @');
+perto(v.lucro.lucro, 691.746, 1e-9, 'lucro da venda');
+perto(v.lucro.margem, 691.746 / 5340 * 100, 1e-9, 'margem sobre o custo');
+perto(v.lucro.pminArr, 5340 / (19.44 * 0.985), 1e-9, 'preço mínimo por @');
+// conferência: vendendo no preço mínimo, o lucro fica zero
+const vmin = C.venda(Object.assign({}, baseVenda, { desc: 1.5, pago: 3900, gastos: 1440, preco: v.lucro.pminArr }));
+perto(vmin.lucro.lucro, 0, 1e-6, 'lucro zero no preço mínimo');
+const vmin2 = C.venda(Object.assign({}, baseVenda, { desc: 1.5, com: 1, frete: 3000, prazo: 30, juros: 1, pago: 3900, gastos: 1440 }));
+const vmin3 = C.venda(Object.assign({}, baseVenda, { desc: 1.5, com: 1, frete: 3000, prazo: 30, juros: 1, pago: 3900, gastos: 1440, preco: vmin2.lucro.pminArr }));
+perto(vmin3.lucro.lucro, 0, 1e-6, 'lucro zero no preço mínimo (com comissão, frete e prazo)');
+// venda por kg vivo com peso em @
+v = C.venda({ A: 320, peso: 20, pesoUn: 'arr', rend: 52, preco: 12, precoUn: 'kg' });
+perto(v.kg, 20 * 15 / 0.52, 1e-9, '20 @ a 52% em kg vivo');
+perto(v.bruto, 12 * 20 * 15 / 0.52, 1e-9, 'bruto por kg vivo');
+// venda a prazo
+v = C.venda(Object.assign({}, baseVenda, { prazo: 30, juros: 1 }));
+perto(v.vista, 6123.6 / 1.01, 1e-9, 'venda a prazo trazida para à vista');
+
+// ---------- pesagem: os 5 pesos da planilha Pesagem_Embarque_Palmeiras (rendimento 50%) ----------
+const pesos = [450, 800, 710, 543, 651].map((peso, i) => ({ n: i + 1, lote: '', peso }));
+let r = C.resumoPesagem(pesos, 50, NaN);
+igual(r.cab, 5, 'cabeças pesadas (planilha: 5)');
+perto(r.kgTot, 3154, 1e-9, 'peso total kg (planilha: 3154)');
+perto(r.arrTot, 105.13333333333334, 1e-9, 'peso total @ (planilha: 105,13)');
+perto(r.mediaKg, 630.8, 1e-9, 'média kg (planilha: 630,8)');
+perto(r.mediaArr, 21.026666666666667, 1e-9, 'média @ (planilha: 21,03)');
+igual([r.min, r.max], [450, 800], 'mais leve e mais pesado');
+igual(Number.isNaN(r.valorTot), true, 'sem arroba, sem valor');
+r = C.resumoPesagem(pesos, 50, 320);
+perto(r.valorTot, 105.13333333333334 * 320, 1e-9, 'valor total');
+perto(r.valorCab, 105.13333333333334 * 320 / 5, 1e-9, 'valor por cabeça');
+perto(r.precoKg, 320 * 0.5 / 15, 1e-9, 'preço equivalente por kg vivo');
+// lotes: ordem natural e "sem lote" no fim; "a" e "A" são o mesmo lote
+r = C.resumoPesagem([
+  { lote: '10', peso: 400 }, { lote: '2', peso: 410 }, { lote: '', peso: 420 }, { lote: 'a', peso: 430 },
+  { lote: '1', peso: 440 }, { lote: 'A ', peso: 450 }, { lote: '2', peso: 460 }, { lote: '1', peso: 0 }
+], 50, 300);
+igual(r.lotes.map(l => l.chave), ['1', '2', '10', 'A', ''], 'ordem dos lotes');
+igual(r.cab, 7, 'peso zero não conta');
+const l2 = r.lotes[1];
+igual([l2.cab, l2.kgTot, l2.mediaKg, l2.min, l2.max], [2, 870, 435, 410, 460], 'resumo do lote 2');
+perto(l2.valor, 870 * 0.5 / 15 * 300, 1e-9, 'valor do lote 2');
+perto(r.lotes.reduce((s, l) => s + l.cab, 0), r.cab, 0, 'soma dos lotes = total');
+
+console.log(falhas ? `${falhas} de ${n} testes FALHARAM` : `OK: ${n} testes das contas passaram`);
+process.exit(falhas ? 1 : 0);
