@@ -213,5 +213,39 @@ igual(C.leilao({ ref: { valor: 5000, un: 'cab' }, lanceUn: 'parc', lance: 100 })
 // referência por cabeça não precisa de peso
 igual(C.leilao({ ref: { valor: 5000, un: 'cab' }, lanceUn: 'cab', lance: 4800 }).ok, true, 'touro/matriz por cabeça sem peso');
 
+// ---------- compra e venda comparadas com a referência da categoria (reposição) ----------
+// bezerra de 197 kg (50% -> 6,5667 @), arroba do dia R$ 375, preço R$ 3.180 por cabeça, referência R$ 3.423 por cabeça
+const arrBz = 197 * 0.5 / 15;
+const baseRep = { A: 375, qtd: 30, peso: 197, pesoUn: 'kg', rend: 50, preco: 3180, precoUn: 'cab' };
+c = C.compra(baseRep);
+igual(c.usaRef, false, 'sem referência: compara com a arroba do dia');
+perto(c.dif, 3180 - arrBz * 375, 1e-9, 'pela arroba do dia: R$ 717,50 acima');
+c = C.compra(Object.assign({}, baseRep, { ref: { valor: 3423, un: 'cab' } }));
+igual(c.usaRef, true, 'usa a referência da categoria');
+perto(c.refCab, 3423, 1e-9, 'referência por cabeça');
+perto(c.difRef, -243, 1e-9, 'R$ 243 abaixo da referência (ganhando)');
+perto(c.pctRef, (3180 / 3423 - 1) * 100, 1e-9, '% abaixo da referência');
+perto(c.agio, (3180 / (arrBz * 375) - 1) * 100, 1e-9, 'ágio da reposição continua sobre a arroba do dia (29,14%)');
+c = C.compra(Object.assign({}, baseRep, { ref: { valor: 520, un: 'arr' } }));
+perto(c.refCab, 520 * arrBz, 1e-9, 'referência por @ vira por cabeça');
+c = C.compra(Object.assign({}, baseRep, { ref: { valor: 17, un: 'kg' } }));
+perto(c.refCab, 17 * 197, 1e-9, 'referência por kg vira por cabeça');
+// referência sem a arroba do dia: compara do mesmo jeito; o ágio fica sem valor
+c = C.compra(Object.assign({}, baseRep, { A: NaN, ref: { valor: 3423, un: 'cab' } }));
+igual(c.ok && c.usaRef && Number.isNaN(c.agio), true, 'referência sem arroba do dia');
+// categoria sem referência: volta para a arroba do dia (e aí precisa dela)
+igual(C.compra(Object.assign({}, baseRep, { A: NaN, ref: { valor: NaN, un: 'arr' } })).falta, ['a arroba do dia'], 'categoria sem referência pede a arroba do dia');
+// projeção sem arroba do dia nem arroba na venda
+igual(C.compra(Object.assign({}, baseRep, { A: NaN, ref: { valor: 3423, un: 'cab' }, proj: { peso: 450, pesoUn: 'kg', rend: 52, tempo: 12, tempoUn: 'mes' } })).proj.falta, ['a arroba na venda'], 'projeção pede a arroba na venda');
+// venda de bezerros comparada com a referência: 300 kg (10 @), referência R$ 400/@, oferta R$ 3.800 por cabeça
+v = C.venda({ A: 320, qtd: 50, peso: 300, pesoUn: 'kg', rend: 50, preco: 3800, precoUn: 'cab', ref: { valor: 400, un: 'arr' } });
+perto(v.refCab, 4000, 1e-9, 'venda: referência por cabeça');
+perto(v.difRef, -200, 1e-9, 'venda: R$ 200 abaixo da referência (perdendo)');
+perto(v.agio, (3800 / 3200 - 1) * 100, 1e-9, 'venda: ágio sobre a arroba do dia');
+// unidade em @ com peso em @: não precisa do rendimento
+igual(C.compra({ A: 300, peso: 7, pesoUn: 'arr', rend: NaN, preco: 2900, precoUn: 'cab', ref: { valor: 420, un: 'arr' } }).ok, true, 'tudo em @ sem rendimento');
+// referência por kg com peso em @: precisa do rendimento
+igual(C.compra({ A: 300, peso: 7, pesoUn: 'arr', rend: NaN, preco: 2900, precoUn: 'cab', ref: { valor: 14, un: 'kg' } }).falta, ['o rendimento de carcaça'], 'referência por kg com peso em @ pede o rendimento');
+
 console.log(falhas ? `${falhas} de ${n} testes FALHARAM` : `OK: ${n} testes das contas passaram`);
 process.exit(falhas ? 1 : 0);

@@ -38,6 +38,11 @@ Se algo falhar, corrigir antes de publicar. Conta nova: teste novo em `testes/co
 ## Regras de negócio (não mudar sem a Produção pedir)
 - Arroba (@) = 15 kg de carcaça. @ por cabeça = kg vivo × rendimento ÷ 15. Reposição usa 50% (peso ÷ 30).
 - Ágio = preço por @ ÷ arroba do dia − 1. Compra acima da arroba do dia = perdendo; venda acima = ganhando.
+- Compra e Venda têm "Comparar com": a arroba do dia ou a referência de uma categoria (quadro "Referências", comum à
+  Compra, à Venda e ao Leilão; campos `lr-*`). Com categoria, ganhando/perdendo é contra a referência e o ágio sobre a
+  arroba do dia aparece como "ágio da reposição". Categoria sem referência volta para a arroba do dia.
+- A projeção da compra ("Vale a pena engordar?") e o lucro da venda ("Quanto custou esse gado?") ficam em quadros
+  fechados embaixo do resultado, fora do meio da conta (pedido do Gustavo, 08/12/2026).
 - Prazo: valor × 1 / (1 + juros ao mês) ^ (dias ÷ 30), para comparar com a arroba à vista.
 - Projeção da compra e lucro da venda: ver comentários em `contas.js`. Preço máximo/mínimo = o que zera o lucro.
 - Pesagem: mesmas contas da planilha "Pesagem_Embarque" (aba Resumo): @ = kg × rendimento ÷ 15; valor = @ × arroba.
@@ -59,4 +64,5 @@ Se algo falhar, corrigir antes de publicar. Conta nova: teste novo em `testes/co
   `calcProducao.pesagem.v1` (pesagem atual), `calcProducao.historico.v1` (pesagens finalizadas),
   `calcProducao.envios.v1` (fila de envio ao Drive) e `calcProducao.leilao.v1` (lotes arrematados ou vendidos).
   Não renomear; se mudar o formato, migrar os dados antigos (ninguém pode perder pesagem).
-- Textos da tela em português simples, para quem não é da área de tecnologia.
+- Textos da tela em português simples, para quem não é da área de tecnologia. Tela de celular enxuta e objetiva: nada
+  de texto de ajuda longo nem conta repetida à vista. Explicações vão em "Como a calculadora faz as contas".
