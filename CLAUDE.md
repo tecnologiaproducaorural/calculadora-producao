@@ -1,0 +1,40 @@
+# Calculadora Produção: regras para mexer neste repositório
+
+Aplicativo da Produção Consultoria Rural (PWA: instala na tela inicial do celular e funciona sem internet),
+publicado pelo GitHub Pages em https://tecnologiaproducaorural.github.io/calculadora-producao/ .
+Quem usa: técnicos e clientes da Produção, no celular, muitas vezes no curral e sem internet.
+
+## Como publicar
+- Todo commit na branch `main` roda `.github/workflows/publicar.yml`: instala as bibliotecas (versões fixas no
+  `package.json`), roda os testes das contas, monta o site (`ferramentas/montar.js`) e publica.
+  Se um teste ou a montagem falhar, **nada é publicado** e a versão anterior continua no ar.
+- A versão sai sozinha (`version` do package.json + commit, ex.: `1.0.0-a1b2c3d`) e aparece no rodapé do app.
+  Os celulares se atualizam na próxima vez que abrirem o app com internet. Mudança grande: subir `version`.
+
+## Antes de mandar qualquer mudança
+1. `npm install && npm test` (contas)
+2. `node ferramentas/montar.js site` (monta e confere referências, ícones, sintaxe e marcadores)
+3. `python3 testes/telas_test.py site testes/saida` (telas, PDF, dados salvos, sem internet e atualização; precisa
+   de Playwright e Chrome). Olhar as imagens em `testes/saida` e o PDF gerado.
+Se algo falhar, corrigir antes de publicar. Conta nova: teste novo em `testes/contas.test.js`, com o valor calculado à mão.
+
+## Estrutura
+- `index.html`: telas e estilos. `app.js`: base (dados salvos, abas, arroba do dia, instalação, atualização, avisos).
+- `calc.js`: telas de compra e venda. `pesagem.js`: pesagem. `pdf.js`: PDF da pesagem (jsPDF, feito no celular).
+- `contas.js`: todas as contas, sem tela (testadas em `testes/contas.test.js`). `sw.js`: sem internet + atualização.
+- Binários não ficam no repositório: a logo da Produção está em `img/logo-producao.png.b64` (base64); os ícones são
+  gerados por `ferramentas/icones.py`; fontes (Inter, Space Grotesk) e biblioteca do PDF vêm do npm na montagem.
+
+## Regras de negócio (não mudar sem a Produção pedir)
+- Arroba (@) = 15 kg de carcaça. @ por cabeça = kg vivo × rendimento ÷ 15. Reposição usa 50% (peso ÷ 30).
+- Ágio = preço por @ ÷ arroba do dia − 1. Compra acima da arroba do dia = perdendo; venda acima = ganhando.
+- Prazo: valor × 1 / (1 + juros ao mês) ^ (dias ÷ 30), para comparar com a arroba à vista.
+- Projeção da compra e lucro da venda: ver comentários em `contas.js`. Preço máximo/mínimo = o que zera o lucro.
+- Pesagem: mesmas contas da planilha "Pesagem_Embarque" (aba Resumo): @ = kg × rendimento ÷ 15; valor = @ × arroba.
+- Só a logo da Produção, nunca logo de cliente. Cores: verde #5A7224, verde claro #83B929, fundo #F6F3EC, laranja #C9731C.
+
+## Cuidados
+- O repositório é PÚBLICO: nunca colocar dados de clientes, pesagens, planilhas, senhas ou chaves.
+- Os dados de quem usa ficam no celular (localStorage), nas chaves `calcProducao.v1`, `calcProducao.pesagem.v1` e
+  `calcProducao.historico.v1`. Não renomear; se mudar o formato, migrar os dados antigos (ninguém pode perder pesagem).
+- Textos da tela em português simples, para quem não é da área de tecnologia.

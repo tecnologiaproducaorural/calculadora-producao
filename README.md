@@ -1,5 +1,19 @@
 # Calculadora Produção
 
-Aplicativo da Produção Consultoria Rural para o celular: compra e venda de gado (arroba, ágio, lucro) e pesagem com PDF. Funciona sem internet.
+Aplicativo da **Produção Consultoria Rural** para o celular. Funciona sem internet.
 
-Em preparação.
+**Endereço:** https://tecnologiaproducaorural.github.io/calculadora-producao/
+
+- **Compra:** compara o preço pedido com a arroba do dia: ágio ou deságio, quanto está ganhando ou perdendo por cabeça e no lote. Frete, comissão e prazo opcionais. Projeção: a compra dá lucro? Preço máximo para empatar.
+- **Venda:** compara a oferta com a arroba do dia, calcula o líquido (descontos, comissão, frete, prazo) e o lucro da venda, com o preço mínimo para não ter prejuízo.
+- **Pesagem:** lote, brinco, peso e observação; conta os animais e faz as médias por lote; valor com a arroba do dia; ao finalizar, gera o PDF (mesmas contas da planilha de embarque).
+
+## Como instalar no celular
+1. Abra o endereço acima no celular (Chrome no Android, Safari no iPhone).
+2. Android: menu **⋮** → **Adicionar à tela inicial** (ou **Instalar app**). iPhone: **Compartilhar** → **Adicionar à Tela de Início**.
+3. Pronto: o ícone da Produção fica na tela inicial. O aplicativo se atualiza sozinho quando é aberto com internet.
+
+Os dados (pesagens e cálculos) ficam só no celular de quem usa. Nada é enviado para este repositório.
+
+## Para quem for mexer
+Leia o `CLAUDE.md`. Resumo: `npm install && npm test`, `node ferramentas/montar.js site` e `python3 testes/telas_test.py site testes/saida`. Todo commit na branch `main` é testado e publicado pelo GitHub Actions; se algo falhar, nada é publicado.

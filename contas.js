@@ -1,0 +1,209 @@
+/* Contas da Calculadora Produção.
+   Este arquivo não mexe na tela: as mesmas funções rodam no celular e nos testes (node testes/contas.test.js).
+   Arroba (@) = 15 kg de carcaça. Arrobas por cabeça = peso vivo (kg) x rendimento de carcaça / 15. */
+(function (raiz) {
+  'use strict';
+
+  var DIAS_MES = 365.25 / 12; // para converter meses em dias no ganho de peso
+
+  function pos(x) { return typeof x === 'number' && isFinite(x) && x > 0; }
+  function z(x) { return pos(x) ? x : 0; }
+  function rendOk(r) { return pos(r) && r < 100; }
+  function nf(x, d) { return Number(x).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }); }
+
+  /* Lê número digitado do jeito brasileiro: "1.234,5", "452,5", "320.50", "1.200" (milhar). Texto inválido = NaN. */
+  function lerNumero(txt) {
+    var s = String(txt == null ? '' : txt).replace(/[R$%@\s]/g, '');
+    if (!s) return NaN;
+    if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
+    else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+    if (!/^-?\d*\.?\d+$/.test(s)) return NaN;
+    return Number(s);
+  }
+
+  /* Pagamento a prazo trazido para à vista: valor x 1 / (1 + juros ao mês) ^ (dias / 30). Sem prazo ou sem juros = 1. */
+  function fatorPrazo(prazo, juros) {
+    return (pos(prazo) && pos(juros)) ? 1 / Math.pow(1 + juros / 100, prazo / 30) : 1;
+  }
+
+  /* Peso de um animal nas duas unidades. un = 'kg' (kg vivo) ou 'arr' (@ por cabeça). */
+  function animal(peso, un, rend) {
+    if (un === 'arr') return { arr: peso, kg: rendOk(rend) ? peso * 15 / (rend / 100) : NaN };
+    return { arr: rendOk(rend) ? peso * (rend / 100) / 15 : NaN, kg: peso };
+  }
+
+  /* Preço por cabeça a partir do preço digitado. un = 'arr' (R$/@), 'cab' (R$/cabeça) ou 'kg' (R$/kg vivo). */
+  function porCabeca(preco, un, a) {
+    if (un === 'arr') return preco * a.arr;
+    if (un === 'cab') return preco;
+    return preco * a.kg;
+  }
+
+  function faltaBase(e, nomePreco) {
+    var falta = [];
+    if (!pos(e.A)) falta.push('a arroba do dia');
+    if (!pos(e.peso)) falta.push('o peso');
+    if (!pos(e.preco)) falta.push(nomePreco);
+    if ((e.pesoUn === 'kg' || e.precoUn === 'kg') && !rendOk(e.rend)) falta.push('o rendimento de carcaça');
+    return falta;
+  }
+
+  function avisosAnimal(avisos, peso, un, rend, onde) {
+    var sufixo = onde ? ' ' + onde : '';
+    if (un === 'kg' && (peso < 30 || peso > 1300)) avisos.push('Peso de ' + nf(peso, 0) + ' kg' + sufixo + ' está fora do comum. Confira.');
+    if (un === 'arr' && peso > 40) avisos.push(nf(peso, 1) + ' @ por cabeça' + sufixo + ' é muito. O peso não está em kg? Se estiver, troque para "kg vivo".');
+    if (rendOk(rend) && (rend < 40 || rend > 65)) avisos.push('Rendimento de ' + nf(rend, 1) + '%' + sufixo + ' está fora do comum (em geral fica entre 48% e 56%; na reposição se usa 50%).');
+  }
+
+  function avisoAgio(avisos, agio) {
+    if (agio > 100 || agio < -50) avisos.push('A diferença para a arroba do dia está muito grande (' + nf(agio, 1) + '%). Confira se o preço está na unidade certa (por @, por cabeça ou por kg) e se o peso está em kg ou em @.');
+  }
+
+  function avisoPrazo(avisos, e) {
+    if (pos(e.prazo) && !pos(e.juros)) avisos.push('Você pôs prazo sem juros: o valor a prazo foi comparado como se fosse à vista. Preencha os juros ao mês.');
+  }
+
+  /* COMPRA: preço pedido x valor do animal pela arroba do dia. dif > 0 = pagando acima (perdendo). */
+  function compra(e) {
+    var falta = faltaBase(e, 'o preço pedido');
+    if (falta.length) return { ok: false, falta: falta };
+    var q = pos(e.qtd) ? e.qtd : 1;
+    var a = animal(e.peso, e.pesoUn, e.rend);
+    var f = fatorPrazo(e.prazo, e.juros);
+    var precoCab = porCabeca(e.preco, e.precoUn, a);
+    var vistaCab = precoCab * f;
+    var mercCab = a.arr * e.A;
+    var freteCab = z(e.frete) / q;
+    var comCab = precoCab * z(e.com) / 100;
+    var custoCab = vistaCab + comCab + freteCab;
+    var o = {
+      ok: true, avisos: [], q: q, arr: a.arr, kg: a.kg, f: f,
+      precoCab: precoCab, precoArr: precoCab / a.arr, vistaCab: vistaCab, mercCab: mercCab,
+      dif: vistaCab - mercCab, agio: (vistaCab / mercCab - 1) * 100,
+      freteCab: freteCab, comCab: comCab, extras: freteCab > 0 || comCab > 0,
+      custoCab: custoCab, custoArr: custoCab / a.arr, agioFinal: (custoCab / mercCab - 1) * 100
+    };
+    avisosAnimal(o.avisos, e.peso, e.pesoUn, e.rend, '');
+    avisoAgio(o.avisos, o.agio);
+    avisoPrazo(o.avisos, e);
+    if (e.proj && pos(e.proj.peso)) o.proj = projecao(e, o);
+    return o;
+  }
+
+  /* PROJEÇÃO da compra até a venda: dá lucro? */
+  function projecao(e, c) {
+    var p = e.proj, falta = [];
+    if (!pos(p.tempo)) falta.push('o tempo até a venda');
+    if (p.pesoUn === 'kg' && !rendOk(p.rend)) falta.push('o rendimento na venda');
+    if (falta.length) return { ok: false, falta: falta };
+    var Av = pos(p.arroba) ? p.arroba : e.A;
+    var v = animal(p.peso, p.pesoUn, p.rend);
+    var meses = p.tempoUn === 'dia' ? p.tempo / DIAS_MES : p.tempo;
+    var dias = p.tempoUn === 'dia' ? p.tempo : p.tempo * DIAS_MES;
+    var manut = z(p.custo) * p.tempo;             // custo por cabeça (por mês ou por dia) x tempo
+    var bruto = v.arr * Av;
+    var desc = bruto * z(p.desc) / 100;
+    var liq = bruto - desc;
+    var mort = liq * z(p.mort) / 100;
+    var receita = liq - mort;
+    var custoTot = c.custoCab + manut;
+    var lucro = receita - custoTot;
+    var arrProd = v.arr - c.arr;
+    var gmd = (isFinite(v.kg) && isFinite(c.kg)) ? (v.kg - c.kg) / dias : NaN;
+    // Preço máximo de compra (por cabeça, nas mesmas condições de prazo e comissão) para o lucro ser zero
+    var pmax = (receita - c.freteCab - manut) / (c.f + z(e.com) / 100);
+    var o = {
+      ok: true, avisos: [], Av: Av, arrobaPropria: pos(p.arroba), arr: v.arr, kg: v.kg,
+      tempo: p.tempo, tempoUn: p.tempoUn, custo: z(p.custo), meses: meses, dias: dias, manut: manut,
+      bruto: bruto, desc: desc, mort: mort, receita: receita, custoCompra: c.custoCab, custoTot: custoTot,
+      lucro: lucro, lucroMes: lucro / meses, rentMes: custoTot > 0 ? lucro / custoTot / meses * 100 : NaN,
+      arrProd: arrProd, custoArrProd: (arrProd > 0 && manut > 0) ? manut / arrProd : NaN, gmd: gmd,
+      pmax: pmax, pmaxArr: pmax / c.arr, agioMax: (pmax * c.f / c.mercCab - 1) * 100
+    };
+    avisosAnimal(o.avisos, p.peso, p.pesoUn, p.rend, 'na venda');
+    if (!pos(p.custo)) o.avisos.push('Sem o custo por cabeça, o lucro aparece maior do que o real. Preencha pasto, sal, ração, vacinas e mão de obra.');
+    if (isFinite(gmd) && gmd <= 0) o.avisos.push('O peso na venda está igual ou menor que o da compra. Confira.');
+    else if (isFinite(gmd) && gmd > 1.8) o.avisos.push('Para chegar nesse peso, o gado teria de ganhar ' + nf(gmd, 2) + ' kg por dia, o que é muito. Confira o peso e o tempo.');
+    return o;
+  }
+
+  /* VENDA: preço oferecido x valor pela arroba do dia. dif > 0 = recebendo acima (ganhando). */
+  function venda(e) {
+    var falta = faltaBase(e, 'o preço oferecido');
+    if (falta.length) return { ok: false, falta: falta };
+    var q = pos(e.qtd) ? e.qtd : 1;
+    var a = animal(e.peso, e.pesoUn, e.rend);
+    var f = fatorPrazo(e.prazo, e.juros);
+    var bruto = porCabeca(e.preco, e.precoUn, a);
+    var vista = bruto * f;
+    var merc = a.arr * e.A;
+    var desc = bruto * z(e.desc) / 100;
+    var com = bruto * z(e.com) / 100;
+    var frete = z(e.frete) / q;
+    var liq = bruto - desc - com - frete;
+    var liqVista = (bruto - desc - com) * f - frete;
+    var o = {
+      ok: true, avisos: [], q: q, arr: a.arr, kg: a.kg, f: f,
+      bruto: bruto, precoArr: bruto / a.arr, vista: vista, merc: merc,
+      dif: vista - merc, agio: (vista / merc - 1) * 100,
+      desc: desc, com: com, frete: frete, extras: desc > 0 || com > 0 || frete > 0,
+      liq: liq, liqVista: liqVista, liqArr: liqVista / a.arr
+    };
+    avisosAnimal(o.avisos, e.peso, e.pesoUn, e.rend, '');
+    avisoAgio(o.avisos, o.agio);
+    avisoPrazo(o.avisos, e);
+    if (z(e.desc) + z(e.com) >= 100) o.avisos.push('Descontos e comissão somam 100% ou mais. Confira.');
+    if (pos(e.pago)) {
+      var custo = e.pago + z(e.gastos);
+      var k = a.arr * f * (1 - z(e.desc) / 100 - z(e.com) / 100);
+      var pminArr = k > 0 ? (custo + frete) / k : NaN; // preço por @, nas mesmas condições da proposta, para empatar
+      o.lucro = {
+        pago: e.pago, gastos: z(e.gastos), custo: custo, lucro: liqVista - custo,
+        margem: (liqVista - custo) / custo * 100, pminArr: pminArr, pminCab: pminArr * a.arr
+      };
+    }
+    return o;
+  }
+
+  /* PESAGEM: mesmas contas da planilha "Pesagem_Embarque" (aba Resumo). rend em %, arroba em R$/@ (opcional). */
+  function chaveLote(l) { return String(l == null ? '' : l).trim().toUpperCase(); }
+  function ordemLote(a, b) {
+    if (a.chave === '' && b.chave !== '') return 1;
+    if (b.chave === '' && a.chave !== '') return -1;
+    return a.chave.localeCompare(b.chave, 'pt-BR', { numeric: true, sensitivity: 'base' });
+  }
+  function resumoPesagem(animais, rend, arroba) {
+    var r = rendOk(rend) ? rend : NaN;
+    var A = pos(arroba) ? arroba : NaN;
+    var o = { cab: 0, kgTot: 0, arrTot: 0, min: NaN, max: NaN, rend: r, arroba: A, lotes: [] };
+    var mapa = {};
+    (animais || []).forEach(function (an) {
+      if (!pos(an.peso)) return;
+      var arr = isFinite(r) ? an.peso * r / 100 / 15 : NaN;
+      o.cab++; o.kgTot += an.peso; o.arrTot += arr;
+      o.min = isFinite(o.min) ? Math.min(o.min, an.peso) : an.peso;
+      o.max = isFinite(o.max) ? Math.max(o.max, an.peso) : an.peso;
+      var k = chaveLote(an.lote);
+      if (!mapa.hasOwnProperty(k)) { mapa[k] = { chave: k, lote: String(an.lote == null ? '' : an.lote).trim(), cab: 0, kgTot: 0, arrTot: 0, min: an.peso, max: an.peso }; o.lotes.push(mapa[k]); }
+      var l = mapa[k];
+      l.cab++; l.kgTot += an.peso; l.arrTot += arr; l.min = Math.min(l.min, an.peso); l.max = Math.max(l.max, an.peso);
+    });
+    o.mediaKg = o.cab ? o.kgTot / o.cab : NaN;
+    o.mediaArr = o.cab ? o.arrTot / o.cab : NaN;
+    o.precoKg = (isFinite(A) && isFinite(r)) ? A * r / 100 / 15 : NaN;
+    o.valorTot = isFinite(A) ? o.arrTot * A : NaN;
+    o.valorCab = o.cab ? o.valorTot / o.cab : NaN;
+    o.lotes.forEach(function (l) {
+      l.mediaKg = l.kgTot / l.cab; l.mediaArr = l.arrTot / l.cab; l.valor = isFinite(A) ? l.arrTot * A : NaN;
+    });
+    o.lotes.sort(ordemLote);
+    return o;
+  }
+
+  var Contas = {
+    lerNumero: lerNumero, fatorPrazo: fatorPrazo, animal: animal, compra: compra, venda: venda,
+    resumoPesagem: resumoPesagem, chaveLote: chaveLote, DIAS_MES: DIAS_MES
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = Contas;
+  else raiz.Contas = Contas;
+})(this);
