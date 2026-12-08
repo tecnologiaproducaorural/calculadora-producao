@@ -13,7 +13,12 @@ Aplicativo da **Produção Consultoria Rural** para o celular. Funciona sem inte
 2. Android: menu **⋮** → **Adicionar à tela inicial** (ou **Instalar app**). iPhone: **Compartilhar** → **Adicionar à Tela de Início**.
 3. Pronto: o ícone da Produção fica na tela inicial. O aplicativo se atualiza sozinho quando é aberto com internet.
 
-Os dados (pesagens e cálculos) ficam só no celular de quem usa. Nada é enviado para este repositório.
+Os cálculos e as pesagens ficam no celular de quem usa. Nada é enviado para este repositório.
+
+## Pesagens no Drive da Produção
+Quando o receptor estiver ligado (`config.js`), cada pesagem finalizada vai sozinha para o Google Drive da Produção:
+pasta **Aplicativo - Pesagens** › pasta da fazenda › PDF, e a planilha **Registro de pesagens** (abas Pesagens e Animais).
+Sem internet, a pesagem fica aguardando e vai quando o celular tiver sinal. O receptor é `ferramentas/receptor-pesagens.gs`.
 
 ## Para quem for mexer
 Leia o `CLAUDE.md`. Resumo: `npm install && npm test`, `node ferramentas/montar.js site` e `python3 testes/telas_test.py site testes/saida`. Todo commit na branch `main` é testado e publicado pelo GitHub Actions; se algo falhar, nada é publicado.
