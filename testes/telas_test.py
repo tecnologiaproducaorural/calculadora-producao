@@ -80,10 +80,13 @@ receptor = ThreadingHTTPServer(('127.0.0.1', PORTA_RECEPTOR), Receptor)
 threading.Thread(target=receptor.serve_forever, daemon=True).start()
 
 
-def ligar_envio():
+def ligar_envio():  # nos testes, o envio vai para o receptor de mentira, nunca para o Drive de verdade
     cfg = os.path.join(SITE, 'config.js')
     t = open(cfg, encoding='utf-8').read()
-    open(cfg, 'w', encoding='utf-8').write(t.replace("envioUrl: ''", f"envioUrl: 'http://localhost:{PORTA_RECEPTOR}/exec'"))
+    novo = re.sub(r"envioUrl: '[^']*'", f"envioUrl: 'http://localhost:{PORTA_RECEPTOR}/exec'", t)
+    if 'localhost' not in novo:
+        sys.exit('ERRO: não achei envioUrl em config.js para trocar pelo receptor de teste')
+    open(cfg, 'w', encoding='utf-8').write(novo)
 
 
 def esperar(cond, segundos=15):
@@ -105,6 +108,7 @@ try:
         nav = p.chromium.launch(executable_path=CHROME, args=['--no-sandbox', '--host-resolver-rules=MAP localhost 127.0.0.1'])
         ctx = nav.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True,
                               locale='pt-BR', timezone_id='America/Cuiaba', accept_downloads=True)
+        ctx.route('https://script.google.com/**', lambda rota: rota.abort())  # segurança: teste nunca grava no Drive de verdade
         page = ctx.new_page()
         page.on('console', lambda m: erros_console.append(m.text) if m.type == 'error' else None)
         page.on('pageerror', lambda e: erros_console.append('pageerror: ' + str(e)))
@@ -288,6 +292,7 @@ try:
         # ---------------- atualização automática ----------------
         antes = texto(page, '#rodape')
         montar('abc1234')
+        ligar_envio()
         page.evaluate('document.activeElement && document.activeElement.blur()')
         with page.expect_navigation(timeout=20000):
             page.evaluate('navigator.serviceWorker.getRegistration().then(r => r.update())')
