@@ -1,7 +1,8 @@
 """Teste das telas num navegador do tamanho de um celular (Playwright + Chrome).
 Uso: node ferramentas/montar.js site && python3 testes/telas_test.py site testes/saida
-Confere: contas na tela (compra, venda, projeção, lucro), pesagem com os pesos da planilha da Palmeiras,
-PDF, dados salvos depois de fechar, funcionamento sem internet e atualização automática. Sai com erro se algo falhar."""
+Confere: contas na tela (compra, venda, projeção, lucro, leilão), pesagem com os pesos da planilha da Palmeiras
+(e com 1.000 animais), PDFs, envio ao Drive (receptor de mentira), dados salvos depois de fechar, funcionamento sem
+internet e atualização automática. Sai com erro se algo falhar."""
 import json
 import os
 import re
@@ -89,6 +90,15 @@ def ligar_envio():  # nos testes, o envio vai para o receptor de mentira, nunca 
     open(cfg, 'w', encoding='utf-8').write(novo)
 
 
+def tocar_enviar_agora(page):
+    # depois de recarregar, o app tenta enviar sozinho e pode terminar antes do toque: se o aviso já sumiu, está certo
+    try:
+        if page.is_visible('#pendentes'):
+            page.click('#pend-btn', timeout=8000)
+    except Exception:
+        pass
+
+
 def esperar(cond, segundos=15):
     fim = time.time() + segundos
     while time.time() < fim:
@@ -102,7 +112,7 @@ ligar_envio()
 servidor = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORTA), '--bind', '127.0.0.1', '--directory', SITE],
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 time.sleep(0.8)
-erros_console = []
+erros_console, falhas_rede = [], []
 try:
     with sync_playwright() as p:
         nav = p.chromium.launch(executable_path=CHROME, args=['--no-sandbox', '--host-resolver-rules=MAP localhost 127.0.0.1'])
@@ -112,6 +122,7 @@ try:
         page = ctx.new_page()
         page.on('console', lambda m: erros_console.append(m.text) if m.type == 'error' else None)
         page.on('pageerror', lambda e: erros_console.append('pageerror: ' + str(e)))
+        page.on('requestfailed', lambda rq: falhas_rede.append(f"{time.strftime('%H:%M:%S')} {rq.method} {rq.url[:90]} {rq.failure}"))
         page.goto(URL)
         page.wait_for_load_state('networkidle')
         ok('Calculadora Pecuária' in page.inner_text('h1'), 'título')
@@ -174,6 +185,92 @@ try:
         ok('R$ 278,87/@' in r, 'venda: preço mínimo', r)
         page.screenshot(path=os.path.join(SAIDA, 'venda.png'), full_page=True)
 
+        # ---------------- LEILÃO (contas conferidas à parte, em Python) ----------------
+        abas = [x.strip() for x in page.locator('nav.abas button').all_inner_texts()]
+        ok(abas == ['Compra', 'Venda', 'Leilão', 'Pesagem'], 'ordem das abas', str(abas))
+        page.click('#aba-leilao')
+        ok(page.is_visible('#d-l-ref[open]'), 'referências abertas na primeira vez')
+        page.fill('#lr-bezerro', '400')
+        ok('1 de 8 preenchidas' in texto(page, '#l-ref-resumo'), 'resumo das referências', texto(page, '#l-ref-resumo'))
+        page.click('#d-l-cond > summary')
+        page.fill('#l-nome', 'Leilão Teste Cuiabá')
+        page.fill('#l-com', '5')
+        page.click('[data-un="l-pag"] button[data-v="parc"]')
+        page.fill('#l-juros', '1')
+        ok('comprando · comissão 5% · 30 parcelas' in texto(page, '#l-cond-resumo'), 'resumo das condições', texto(page, '#l-cond-resumo'))
+        page.fill('#l-lote', '12')
+        page.fill('#l-qtd', '20')
+        page.fill('#l-peso', '200')
+        page.click('[data-un="l-lanceUn"] button[data-v="parc"]')
+        r = texto(page, '#res-leilao')
+        ok('Pode ir até R$ 97,65 por parcela' in r, 'leilão: limite por parcela', r)
+        ok('R$ 2.929,58 por cabeça · R$ 14,65 por kg · R$ 439,44 por @' in r, 'leilão: limite por cabeça, kg e @', r)
+        ok('Aguardando o lance' in r, 'leilão: espera o lance', r)
+        page.fill('#l-lance', '95')
+        r = texto(page, '#res-leilao')
+        ok('Compensa' in r and 'R$ 72,43 por cabeça abaixo da referência bezerro (2,72%) · R$ 1.448,69 no lote' in r, 'leilão: compensa', r)
+        d_ = texto(page, '#res-leilao-det')
+        for trecho in ['R$ 95,00 por parcela (30x)', 'R$ 2.850,00', 'R$ 2.451,73 por cabeça', '+R$ 142,50', 'Custo final por cabeça\nR$ 2.594,23',
+                       'Por kg\nR$ 12,97', 'Por @\nR$ 389,13', 'Referência por cabeça\nR$ 2.666,67', 'Ágio sobre a arroba do dia\n+21,60%',
+                       'R$ 51.884,65']:
+            ok(trecho in d_, 'leilão: conta tem ' + trecho, d_)
+        page.click('#l-passos [data-passo="5"]')
+        ok(page.input_value('#l-lance') == '100', 'botão + 5 no lance', page.input_value('#l-lance'))
+        r = texto(page, '#res-leilao')
+        ok('Passou do limite' in r and 'R$ 64,10 por cabeça acima da referência bezerro (2,40%) · R$ 1.282,08 no lote' in r, 'leilão: passou do limite', r)
+        page.click('#l-passos [data-passo="-1"]')
+        ok(page.input_value('#l-lance') == '99' and 'R$ 36,80 por cabeça acima' in texto(page, '#res-leilao'), 'botão − 1 no lance')
+        page.fill('#l-lance', '95')
+        page.screenshot(path=os.path.join(SAIDA, 'leilao.png'), full_page=True)
+        page.click('#l-arrematei')
+        ok(page.input_value('#l-lote') == '13' and page.input_value('#l-lance') == '' and page.input_value('#l-peso') == '', 'próximo lote: nº seguinte e campos limpos')
+        ok('Lotes arrematados' in texto(page, '#l-lista-card') and 'Lote 12 · Bezerro' in texto(page, '#l-lista'), 'lote entrou na lista')
+        # novilha sem referência própria: compara com a arroba do dia (R$ 320)
+        page.click('[data-un="l-cat"] button[data-v="novilha"]')
+        page.fill('#l-qtd', '10')
+        page.fill('#l-peso', '300')
+        page.click('[data-un="l-lanceUn"] button[data-v="arr"]')
+        page.fill('#l-lance', '300')
+        r = texto(page, '#res-leilao')
+        ok('Pode ir até R$ 351,55 por @' in r and 'pela arroba do dia' in r, 'leilão: sem referência usa a arroba do dia', r)
+        ok('R$ 469,23 por cabeça abaixo da arroba do dia (14,66%)' in r, 'leilão: novilha compensa', r)
+        page.click('#l-arrematei')
+        r = texto(page, '#l-resumo')
+        for trecho in ['Lotes\n2', 'Cabeças\n30', 'Total (custo final)\nR$ 79.192,35', 'Total dos lances\nR$ 87.000,00',
+                       'Média por cabeça\nR$ 2.639,75', 'Média por @\nR$ 339,40', '−R$ 6.140,98 (−7,20%)']:
+            ok(trecho in r, 'leilão: total tem ' + trecho, r)
+        # lista de compras não aceita venda
+        page.click('[data-un="l-papel"] button[data-v="venda"]')
+        ok(texto(page, '#l-arrematei') == 'Vendi', 'botão vira Vendi')
+        page.fill('#l-qtd', '5')
+        page.fill('#l-peso', '300')
+        page.fill('#l-lance', '300')
+        page.click('#l-arrematei')
+        ok('A lista é de compras' in texto(page, '#toast'), 'não mistura compra e venda na lista', texto(page, '#toast'))
+        page.click('[data-un="l-papel"] button[data-v="compra"]')
+        page.click('#l-proximo')
+        # PDF do leilão
+        page.click('#l-pdf')
+        page.wait_for_selector('#l-pdf-box:not([hidden])', timeout=20000)
+        ok('Leilao_Teste_Cuiaba_' in texto(page, '#l-pdf-txt'), 'nome do PDF do leilão', texto(page, '#l-pdf-txt'))
+        with page.expect_download() as d:
+            page.click('#l-baixar')
+        pdfl = os.path.join(SAIDA, 'leilao.pdf')
+        d.value.save_as(pdfl)
+        tl = subprocess.run(['pdftotext', '-layout', pdfl, '-'], capture_output=True, text=True).stdout
+        for trecho in ['LEILÃO - LOTES ARREMATADOS', 'Leilão Teste Cuiabá', 'Bezerro', 'Novilha', 'R$ 95,00 por parcela (30x)', 'R$ 300,00 por @',
+                       'R$ 51.884,65', 'R$ 27.307,71', 'R$ 79.192,35', 'R$ 87.000,00', 'Comissão do leiloeiro: 5%', 'parcelado em 30 parcelas',
+                       'R$ 3.200,00 *', '* Lote sem referência da categoria: comparado com a arroba do dia.',
+                       'Página 1 de 1', 'Produção Consultoria Rural']:
+            ok(trecho in tl, 'PDF do leilão tem: ' + trecho, tl[:400])
+        page.reload()
+        page.wait_for_load_state('networkidle')
+        ok(page.is_visible('#painel-leilao') and 'Lotes\n2' in texto(page, '#l-resumo'), 'leilão continua salvo depois de fechar')
+        ok(page.input_value('#lr-bezerro') == '400' and page.input_value('#l-com') == '5', 'referências e condições continuam salvas')
+        page.click('#l-novo')
+        page.click('#l-novo')
+        ok(page.is_hidden('#l-lista-card'), 'novo leilão limpa a lista')
+
         # ---------------- PESAGEM (pesos da planilha Pesagem_Embarque_Palmeiras) ----------------
         page.click('#aba-pesagem')
         page.fill('#pz-fazenda', 'Palmeiras Agropastoril')
@@ -232,8 +329,9 @@ try:
         t = subprocess.run(['pdftotext', '-layout', pdf, '-'], capture_output=True, text=True).stdout
         for trecho in ['EMBARQUE DE GADO - PESAGEM INDIVIDUAL', 'Palmeiras Agropastoril', 'Rogers', 'Frigorífico', 'RESUMO GERAL',
                        'POR LOTE', 'PESAGEM INDIVIDUAL', '3.154,0', '105,13', '630,8', '21,03', 'R$ 33.642,67', 'R$ 10,67',
-                       'Total: 5 cab.', 'Técnico responsável: Rogers', 'Página 1 de 1', 'Produção Consultoria Rural']:
+                       'Total: 5 cab.', 'Pesado e revisado por Rogers.', 'Página 1 de 1', 'Produção Consultoria Rural']:
             ok(trecho in t, 'PDF tem: ' + trecho)
+        ok('motorista' not in t and 'Conferido' not in t and 'Técnico responsável' not in t, 'PDF sem linhas de assinatura')
         ok(not page.is_hidden('#pz-hist-card') and 'Palmeiras Agropastoril' in texto(page, '#pz-hist'), 'histórico')
         # envio para o Drive da Produção
         ok(esperar(lambda: len(RECEBIDOS) >= 1), 'pesagem enviada sozinha ao finalizar')
@@ -247,13 +345,20 @@ try:
             ok((RECEBIDOS[0]['tipo'] or '').startswith('text/plain'), 'envio simples, sem consulta prévia', str(RECEBIDOS[0]['tipo']))
         ok(not CONSULTAS_PREVIAS, 'o navegador não fez consulta prévia (o Google não aceita)')
         ok(esperar(lambda: 'enviada para a Produção' in texto(page, '#pz-hist'), 5), 'histórico mostra enviada', texto(page, '#pz-hist'))
-        # receptor recusando: fica marcado e tenta de novo
+        ok(page.is_hidden('#pendentes'), 'sem aviso de pendência quando tudo foi enviado')
+        # receptor recusando: fica marcado, aparece o aviso no alto e o botão "Enviar agora" resolve
         FALHAR[0] = True
         page.click('#pz-finalizar')
         ok(esperar(lambda: 'ainda não enviada: teste de falha' in texto(page, '#pz-hist'), 10), 'mostra quando o receptor recusa', texto(page, '#pz-hist'))
+        ok(esperar(lambda: page.is_visible('#pendentes') and '1 pesagem ainda não foi para a Produção' in texto(page, '#pendentes'), 5),
+           'aviso no alto: pesagem sem enviar', texto(page, '#pendentes') if page.is_visible('#pendentes') else 'escondido')
+        page.evaluate('window.scrollTo(0,0)')
+        page.screenshot(path=os.path.join(SAIDA, 'aviso-pendente.png'))
         FALHAR[0] = False
-        page.evaluate('App.Envio.enviarPendentes()')
-        ok(esperar(lambda: 'enviada para a Produção' in texto(page, '#pz-hist'), 10), 'tenta de novo e envia')
+        page.click('#pend-btn')
+        ok(esperar(lambda: 'enviada para a Produção' in texto(page, '#pz-hist'), 10), 'botão Enviar agora envia')
+        ok(esperar(lambda: page.is_hidden('#pendentes'), 5), 'aviso some depois de enviar')
+        ok(len(RECEBIDOS) == 3 and RECEBIDOS[1]['corpo']['id'] == RECEBIDOS[0]['corpo']['id'], 'reenvio usa o mesmo id (o receptor atualiza, não duplica)', str(len(RECEBIDOS)))
 
         # ---------------- dados continuam depois de fechar ----------------
         page.reload()
@@ -284,10 +389,14 @@ try:
         antes_envio = len(RECEBIDOS)
         page.click('#pz-finalizar')
         ok(esperar(lambda: 'aguardando internet' in texto(page, '#pz-hist'), 10), 'sem internet: pesagem fica aguardando', texto(page, '#pz-hist'))
+        ok(page.is_visible('#pendentes') and 'sem internet agora' in texto(page, '#pendentes'), 'aviso no alto: sem internet', texto(page, '#pendentes'))
+        page.click('#pz-hist [data-enviar]')
+        ok('Sem internet agora' in texto(page, '#toast'), 'enviar agora sem internet explica que vai sozinha', texto(page, '#toast'))
         page.screenshot(path=os.path.join(SAIDA, 'sem-internet.png'))
         ctx.set_offline(False)
         ok(esperar(lambda: len(RECEBIDOS) > antes_envio, 15), 'internet voltou: enviou sozinha')
         ok(esperar(lambda: 'enviada para a Produção' in texto(page, '#pz-hist'), 10), 'histórico mostra enviada depois que a internet voltou')
+        ok(esperar(lambda: page.is_hidden('#pendentes'), 5), 'aviso some quando a internet volta e envia')
 
         # ---------------- atualização automática ----------------
         antes = texto(page, '#rodape')
@@ -326,12 +435,97 @@ try:
         ok('continuação' in t2 and 'Total: 150 cab.' in t2 and 'B1149' in t2 and 'mancando' in t2, 'PDF grande: continuação, total e último animal')
         soma = sum(380 + (i * 37) % 200 for i in range(150))
         ok(f'{soma:,.1f}'.replace(',', 'X').replace('.', ',').replace('X', '.') in t2, 'PDF grande: peso total certo', str(soma))
+        ok('Pesado e revisado por Técnico Teste.' in t2 and 'motorista' not in t2 and 'Conferido' not in t2, 'PDF grande: responsável no fim, sem assinatura do motorista')
+        # lista: só os últimos 30; busca acha qualquer um para corrigir
+        ok(page.locator('#pz-lista button.animal').count() == 30, 'lista mostra só os últimos 30', str(page.locator('#pz-lista button.animal').count()))
+        ok('Mostrar todos os 150 animais' in texto(page, '#pz-mostrar'), 'botão mostrar todos')
+        page.click('#pz-mostrar')
+        ok(page.locator('#pz-lista button.animal').count() == 150, 'mostrar todos')
+        page.click('#pz-mostrar')
+        ok(page.locator('#pz-lista button.animal').count() == 30, 'volta a mostrar 30')
+        page.fill('#pz-busca', 'b1005')
+        ok(page.locator('#pz-lista button.animal').count() == 1 and page.locator('#pz-lista button.animal[data-n="6"]').count() == 1, 'busca pelo brinco acha animal antigo')
+        page.click('#pz-lista button.animal[data-n="6"]')
+        page.fill('#ed-peso', str(380 + (5 * 37) % 200 + 1))
+        page.click('#ed-salvar')
+        ok(f'{soma + 1:,.1f}'.replace(',', 'X').replace('.', ',').replace('X', '.') in texto(page, '#pz-resumo'), 'corrigiu peso de animal antigo achado na busca')
+        page.fill('#pz-busca', '7')
+        ok(page.locator('#pz-lista button.animal[data-n="7"]').count() == 1, 'busca pelo número')
+        page.fill('#pz-busca', 'xyz')
+        ok('Nenhum animal com "xyz"' in texto(page, '#pz-lista'), 'busca sem resultado')
+        page.fill('#pz-busca', '')
+
+        # pesagem de 1.000 animais: adicionar continua rápido
+        page.evaluate("""() => {
+          const an = []; for (let i = 0; i < 1000; i++) an.push({n: i + 1, lote: String(1 + (i % 4)), brinco: 'M' + (5000 + i), peso: 300 + (i * 53) % 300, obs: '', t: i});
+          localStorage.setItem('calcProducao.pesagem.v1', JSON.stringify({id: 'pzmil', fazenda: 'Fazenda Mil', data: '2026-12-09', rend: '50',
+            tecnico: 'Técnico Mil', balanca: '', destino: '', horaIni: '06:00', horaFim: '', animais: an, finalizada: false,
+            rascunho: {lote: '4', brinco: '', peso: '', obs: ''}}));
+        }""")
+        page.reload()
+        page.wait_for_load_state('networkidle')
+        page.click('#aba-pesagem')
+        ms = page.evaluate("() => { const t = performance.now(); document.getElementById('pz-peso').value = '512'; document.getElementById('pz-add').click(); return performance.now() - t; }")
+        print(f'adicionar o animal nº 1001: {ms:.0f} ms')
+        ok(ms < 300 and 'Cabeças pesadas\n1001' in texto(page, '#pz-resumo'), 'pesagem de 1.000 animais: adicionar é rápido', f'{ms:.0f} ms')
+        ok(page.locator('#pz-lista button.animal').count() == 30, 'pesagem de 1.000: lista continua leve')
+
+        # histórico cheio: sai a mais antiga JÁ enviada; a que ainda não foi enviada fica
+        FALHAR[0] = True
+        page.evaluate("""() => {
+          const h = [], fila = {};
+          for (let i = 0; i < 60; i++) {
+            h.push({id: 'h' + i, fazenda: 'Hist ' + i, data: '2026-11-01', rend: '50', tecnico: 'T', balanca: '', destino: '', horaIni: '', horaFim: '',
+                    animais: [{n: 1, lote: '', brinco: '', peso: 400, obs: '', t: 1}], finalizada: true, finalizadaEm: '2026-11-01T10:00:00Z', arroba: null});
+            fila['h' + i] = i === 59 ? {estado: 'erro', tentativas: 3, erro: 'teste'} : {estado: 'enviada', enviadaEm: '2026-11-01T10:00:00Z'};
+          }
+          localStorage.setItem('calcProducao.historico.v1', JSON.stringify(h));
+          localStorage.setItem('calcProducao.envios.v1', JSON.stringify(fila));
+        }""")
+        page.reload()
+        page.wait_for_load_state('networkidle')
+        page.click('#aba-pesagem')
+        page.click('#pz-finalizar')
+        ok(esperar(lambda: page.evaluate('App.Pesagem.historico().length') == 60, 5), 'histórico continua com 60', str(page.evaluate('App.Pesagem.historico().length')))
+        ids = page.evaluate('App.Pesagem.historico().map(p => p.id)')
+        ok('h59' in ids and 'h58' not in ids and ids[0] == 'pzmil', 'saiu a mais antiga já enviada; a não enviada ficou', str(ids[-3:]))
+        ok(esperar(lambda: page.is_visible('#pendentes') and '2 pesagens ainda não foram' in texto(page, '#pendentes'), 10), 'aviso conta 2 sem enviar', texto(page, '#pendentes'))
+        FALHAR[0] = False
+        tocar_enviar_agora(page)
+        ok(esperar(lambda: page.is_hidden('#pendentes'), 20), 'enviar agora manda as duas')
+        # histórico muito grande (memória): mesma regra, pelo tamanho
+        FALHAR[0] = True
+        page.evaluate("""() => {
+          const h = [], fila = {}, an = [];
+          for (let k = 0; k < 1000; k++) an.push({n: k + 1, lote: '1', brinco: 'G' + (10000 + k), peso: 400 + k % 50, obs: '', t: k});
+          for (let i = 0; i < 30; i++) {
+            h.push({id: 'g' + i, fazenda: 'Grande ' + i, data: '2026-11-01', rend: '50', tecnico: 'T', balanca: '', destino: '', horaIni: '', horaFim: '',
+                    animais: an, finalizada: true, finalizadaEm: '2026-11-01T10:00:00Z', arroba: null});
+            fila['g' + i] = i === 29 ? {estado: 'pendente', tentativas: 0} : {estado: 'enviada'};
+          }
+          localStorage.setItem('calcProducao.historico.v1', JSON.stringify(h));
+          localStorage.setItem('calcProducao.envios.v1', JSON.stringify(fila));
+        }""")
+        page.reload()
+        page.wait_for_load_state('networkidle')
+        page.click('#aba-pesagem')
+        tam_antes = page.evaluate("localStorage.getItem('calcProducao.historico.v1').length")
+        page.click('#pz-finalizar')
+        ok(esperar(lambda: page.evaluate("localStorage.getItem('calcProducao.historico.v1').length") <= 1500000, 5), 'histórico fica dentro do limite de tamanho',
+           f"{tam_antes} -> {page.evaluate('localStorage.getItem(`calcProducao.historico.v1`).length')}")
+        ids = page.evaluate('App.Pesagem.historico().map(p => p.id)')
+        ok(tam_antes > 1500000 and 'g29' in ids and ids[0] == 'pzmil' and 'g28' not in ids and 'g0' in ids, 'pelo tamanho: saem as mais antigas já enviadas; a não enviada fica', f'{tam_antes} {ids[-4:]}')
+        FALHAR[0] = False
+        tocar_enviar_agora(page)
+        ok(esperar(lambda: page.is_hidden('#pendentes'), 25), 'enviou as pendentes do histórico grande')
 
         # tela estreita (celular pequeno)
         page.set_viewport_size({'width': 360, 'height': 740})
-        for aba in ['compra', 'venda', 'pesagem']:
+        for aba in ['compra', 'venda', 'leilao', 'pesagem']:
             page.click('#aba-' + aba)
             ok(page.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), 'sem rolagem para o lado em 360px: ' + aba)
+        page.click('#aba-leilao')
+        page.screenshot(path=os.path.join(SAIDA, 'leilao-360.png'), full_page=True)
         page.click('#aba-compra')
         page.screenshot(path=os.path.join(SAIDA, 'compra-360.png'))
         nav.close()
@@ -339,7 +533,8 @@ finally:
     servidor.terminate()
     receptor.shutdown()
     montar()  # deixa o site na versão normal
-
+    if falhas_rede:
+        print('pedidos que falharam:\n  ' + '\n  '.join(falhas_rede[:40]))
 erros_reais = [e for e in erros_console if 'favicon' not in e]
 ok(not erros_reais, 'sem erros no console', ' | '.join(erros_reais))
 print(f'{total[0] - len(falhas)} de {total[0]} conferências das telas passaram')
