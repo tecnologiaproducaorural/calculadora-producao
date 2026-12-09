@@ -54,14 +54,22 @@ Se algo falhar, corrigir antes de publicar. Conta nova: teste novo em `testes/co
   ano 8 @; garrote 10 @; boi magro 12,5 @; bezerra 6 e 7 @; novilha 9 @; vaca magra 11 @). O aviso só aparece com 1 @ de folga
   e sugere a categoria do mesmo sexo, com botão para trocar. Touro e matriz não têm faixa.
 - Tela de Ágio (Geraldo e Gustavo, 09/12/2026; uma aba só no lugar de Compra e Venda, porque a conta é a mesma): só o
-  preço do kg vivo (`ag-kg`) e a arroba do dia (no alto); o app faz o resto: valor da @ = preço do kg × 30 (sempre 50%,
-  como na reposição) e ágio = valor da @ ÷ arroba do dia − 1 (R$ 14,00 × 30 = R$ 420,00; ÷ R$ 320,00 = 1,3125 = 31,25%;
-  `Contas.agioPreco` com rendimento 50). Bom ou ruim: com o ágio de referência (`ag-ref`, o do mercado para a categoria
-  e o peso; fica salvo) e "Você está" (`ag-papel`: comprando ou vendendo). Comprando, abaixo da referência = bom;
-  vendendo, acima = bom; menos de meio centavo por kg de diferença = "Na referência". A referência também vira preço:
-  arroba × (1 + ref) por @ e isso ÷ 30 por kg. "Compartilhar" manda o ágio e a conta. `Contas.compra`, `venda` e
-  `projecao` continuam em contas.js (testadas), sem tela. Ao abrir, o app apaga do `calcProducao.v1` os campos das
-  telas que saíram (prefixos `c-`, `v-`, `p-`, quadros `d-c-`/`d-v-` e as condições do leilão).
+  preço do kg vivo (`ag-kg`) e a arroba do dia (no alto); o app faz o resto: valor da @ = preço do kg × 30 (sempre 50%:
+  é a base de Scot, Cepea e leilões; com outro rendimento o ágio deixa de bater com as referências) e ágio = valor da @
+  ÷ arroba do dia − 1 (R$ 14,00 × 30 = R$ 420,00; ÷ R$ 320,00 = 1,3125 = 31,25%; `Contas.agioPreco` com rendimento 50).
+  "Compartilhar" manda o ágio, a conta, o semáforo e o valor por cabeça. `Contas.compra`, `venda` e `projecao` continuam
+  em contas.js (testadas), sem tela. Ao abrir, o app apaga do `calcProducao.v1` os campos das telas que saíram (prefixos
+  `c-`, `v-`, `p-`, quadros `d-c-`/`d-v-` e as condições do leilão).
+- Semáforo do ágio (`Contas.semaforoAgio`, Gustavo, 09/12/2026): pela referência do mercado (`ag-ref`), nunca por faixas
+  fixas. O ágio anda com o ciclo (o do bezerro de desmama chegou a 46,1% em SP em out/2026, na Scot); uma tabela fixa
+  (ex.: bezerro verde abaixo de 28%, vermelho acima de 35%) deixaria quase toda compra de 2026 no vermelho. Com "Você
+  está" (`ag-papel`): comprando, até a referência verde, até `BANDA_AGIO` (5) pontos acima amarelo, mais que isso
+  vermelho; vendendo, ao contrário. pontos = ágio − referência, em 2 casas. A referência também vira preço: arroba ×
+  (1 + ref) por @ e isso ÷ 30 por kg. Categoria (`ag-cat`: bezerro, garrote, boi magro, bezerra, novilha, vaca magra):
+  cada uma guarda a sua referência em `est.agioRefs` (dentro do `calcProducao.v1`); a primeira escolha fica com a que já
+  estava digitada. O botão ± troca o sinal (deságio): o teclado de números do iPhone não tem o menos, e `lerNumero`
+  aceita o hífen e o sinal −. Peso médio (`ag-peso`, opcional): valor por cabeça = peso × preço do kg; ágio por cabeça =
+  (valor da @ − arroba do dia) × peso ÷ 30.
 - Pesagem: mesmas contas da planilha "Pesagem_Embarque" (aba Resumo): @ = kg × rendimento ÷ 15; valor = @ × arroba.
   O PDF termina com uma linha só, "Pesado e revisado por <técnico>." (nome preenchido nos dados da pesagem). Sem linhas
   de assinatura e sem assinatura do motorista (pedido do Gustavo, 08/12/2026).
