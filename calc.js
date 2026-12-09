@@ -7,7 +7,7 @@
   var A = window.App, $ = A.$, nf = A.nf, brl = A.brl, lin = A.lin;
   var texto = null; // o que o "Compartilhar" manda
 
-  function semEspacoDuro(t) { return t.replace(/ /g, ' '); }
+  function semEspacoDuro(t) { return t.split(String.fromCharCode(160)).join(' '); } // tira o espaço especial de R$ (160)
   // valor principal e, embaixo, o detalhe em letra menor
   function duas(principal, detalhe) { return principal + '<small>' + detalhe + '</small>'; }
 

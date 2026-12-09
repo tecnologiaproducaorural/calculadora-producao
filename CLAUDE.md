@@ -20,8 +20,8 @@ Se algo falhar, corrigir antes de publicar. Conta nova: teste novo em `testes/co
 
 ## Estrutura
 - `index.html`: telas e estilos. `app.js`: base (dados salvos, abas, arroba do dia, instalação, atualização, avisos).
-- `calc.js`: telas de compra e venda. `leilao.js`: leilão. `pesagem.js`: pesagem. `pdf.js`: PDFs da pesagem e do
-  leilão (jsPDF, feitos no celular). Ordem das abas: Compra, Venda, Leilão, Pesagem (`ABAS` em `app.js`).
+- `calc.js`: tela de ágio. `leilao.js`: leilão. `pesagem.js`: pesagem. `pdf.js`: PDFs da pesagem e do
+  leilão (jsPDF, feitos no celular). Ordem das abas: Ágio, Leilão, Pesagem (`ABAS` em `app.js`).
 - `contas.js`: todas as contas, sem tela (testadas em `testes/contas.test.js`). `sw.js`: sem internet + atualização.
 - `envio.js` + `config.js`: cada pesagem finalizada vai sozinha para o Google Drive da Produção (fila no celular quando
   está sem internet). O receptor é `ferramentas/receptor-pesagens.gs`, publicado como App da Web (Apps Script) na conta
@@ -39,12 +39,12 @@ Se algo falhar, corrigir antes de publicar. Conta nova: teste novo em `testes/co
 
 ## Regras de negócio (não mudar sem a Produção pedir)
 - Arroba (@) = 15 kg de carcaça. @ por cabeça = kg vivo × rendimento ÷ 15. Reposição usa 50% (peso ÷ 30).
-- Ágio = preço por @ ÷ arroba do dia − 1. Compra acima da arroba do dia = perdendo; venda acima = ganhando.
+- Ágio = preço por @ ÷ arroba do dia − 1 (positivo: acima da arroba do dia; negativo: deságio).
 - Campo do alto: a arroba do dia (R$/@ do boi gordo) ou, de R$ 1.000 para cima, o valor do animal (R$ por cabeça;
-  `Contas.unidadeBase`). Com o valor do animal, a Compra e a Venda comparam por cabeça com ele (`e.ref` em contas.js); a
-  pesagem só calcula valor com a arroba (`App.arroba()`). As referências por categoria (campos `lr-*`) ficam só no Leilão:
-  na Compra e na Venda não fazia sentido digitar todas (pedido do Gustavo, 08/12/2026).
-- Unidade automática (campos com `data-auto`: preço da Compra e da Venda e referências do Leilão; `Contas.unidadeProvavel`):
+  `Contas.unidadeBase`). O valor do animal só serve ao Leilão (categoria sem referência compara por cabeça com ele); o
+  Ágio pede a arroba do dia e a pesagem só calcula valor com a arroba (`App.arroba()`). As referências por categoria
+  (campos `lr-*`) ficam só no Leilão (pedido do Gustavo, 08/12/2026).
+- Unidade automática (campos com `data-auto`: referências do Leilão; `Contas.unidadeProvavel`):
   abaixo de R$ 100 = por kg, de R$ 100 a R$ 999 = por @, de R$ 1.000 para cima = por cabeça. Enquanto digita, só sobe
   (kg → @ → cabeça); ao sair do campo (focusout), acerta de vez. Valor novo (o campo estava vazio ou foi trocado inteiro):
   a primeira tecla já escolhe, para cima ou para baixo ("14" vira por kg na hora). Tocar na unidade vale como escolha
@@ -53,15 +53,15 @@ Se algo falhar, corrigir antes de publicar. Conta nova: teste novo em `testes/co
   novilha 240 a 330, vaca acima de 330 (@ = kg ÷ 30). Base: categorias da Scot Consultoria (bezerro de desmama 6 a 6,5 @ e de
   ano 8 @; garrote 10 @; boi magro 12,5 @; bezerra 6 e 7 @; novilha 9 @; vaca magra 11 @). O aviso só aparece com 1 @ de folga
   e sugere a categoria do mesmo sexo, com botão para trocar. Touro e matriz não têm faixa.
-- A projeção da compra ("Vale a pena engordar?") e o lucro da venda ("Quanto custou esse gado?") ficam em quadros
-  fechados embaixo do resultado, fora do meio da conta (pedido do Gustavo, 08/12/2026).
-- Ágio pelo kg vivo (Geraldo e Gustavo, 09/12/2026): na Compra e na Venda, à vista ficam só o preço do kg vivo (`c-kg`,
-  `v-kg`) e a arroba do dia (no alto); o app faz o resto: @ = preço do kg × 30 (sempre 50%, como na reposição) e ágio =
-  @ ÷ arroba do dia (1,3125 = 31,25%). Os campos de antes (cabeças, rendimento, peso, preço por @/cabeça/kg, frete, prazo)
-  ficam no quadro fechado "Por cabeça e no lote" (`d-c-calc`, `d-v-calc`); lá, o preço por kg sem o peso também dá o ágio
-  (`Contas.agioPreco`), com o rendimento do quadro. "Compartilhar" manda o ágio e, com o quadro aberto, a conta dele.
-- Prazo: valor × 1 / (1 + juros ao mês) ^ (dias ÷ 30), para comparar com a arroba à vista.
-- Projeção da compra e lucro da venda: ver comentários em `contas.js`. Preço máximo/mínimo = o que zera o lucro.
+- Tela de Ágio (Geraldo e Gustavo, 09/12/2026; uma aba só no lugar de Compra e Venda, porque a conta é a mesma): só o
+  preço do kg vivo (`ag-kg`) e a arroba do dia (no alto); o app faz o resto: valor da @ = preço do kg × 30 (sempre 50%,
+  como na reposição) e ágio = valor da @ ÷ arroba do dia − 1 (R$ 14,00 × 30 = R$ 420,00; ÷ R$ 320,00 = 1,3125 = 31,25%;
+  `Contas.agioPreco` com rendimento 50). Bom ou ruim: com o ágio de referência (`ag-ref`, o do mercado para a categoria
+  e o peso; fica salvo) e "Você está" (`ag-papel`: comprando ou vendendo). Comprando, abaixo da referência = bom;
+  vendendo, acima = bom; menos de meio centavo por kg de diferença = "Na referência". A referência também vira preço:
+  arroba × (1 + ref) por @ e isso ÷ 30 por kg. "Compartilhar" manda o ágio e a conta. `Contas.compra`, `venda` e
+  `projecao` continuam em contas.js (testadas), sem tela. Ao abrir, o app apaga do `calcProducao.v1` os campos das
+  telas que saíram (prefixos `c-`, `v-`, `p-`, quadros `d-c-`/`d-v-` e as condições do leilão).
 - Pesagem: mesmas contas da planilha "Pesagem_Embarque" (aba Resumo): @ = kg × rendimento ÷ 15; valor = @ × arroba.
   O PDF termina com uma linha só, "Pesado e revisado por <técnico>." (nome preenchido nos dados da pesagem). Sem linhas
   de assinatura e sem assinatura do motorista (pedido do Gustavo, 08/12/2026).
@@ -79,21 +79,26 @@ Se algo falhar, corrigir antes de publicar. Conta nova: teste novo em `testes/co
   cabeças abatidas (vazio = as pesadas). Rendimento = carcaça ÷ peso vivo pesado na fazenda (média × abatidas, quando são
   menos). Valor = @ de carcaça × valor da @ + bonificação. "Atualizar PDF e enviar" refaz o PDF (quadro "RESULTADO DO
   ABATE") e reenvia a mesma pesagem ao Drive, sem mexer na hora de fim; fechar sem enviar deixa o aviso "falta atualizar o PDF".
+- "Nova pesagem" deixa tudo em branco para a próxima (fazenda, técnico, balança, destino, lote, raça; data de hoje,
+  rendimento 50%, separada por lote) e abre os dados da pesagem. A finalizada continua salva, como está, em "Pesagens
+  finalizadas" (pedido do Gustavo, 09/12/2026). Sem finalizar, pede um segundo toque antes de apagar a atual.
 - Pesagem grande (até 1.000 animais): a lista mostra os últimos 30, com busca (nº, brinco, raça, lote ou observação) e
   "Mostrar todos". Histórico: no máximo 60 pesagens e 1,5 milhão de caracteres; para abrir espaço sai a mais antiga
   JÁ ENVIADA. Pesagem não enviada nunca sai sozinha do histórico.
-- Leilão (`Contas.leilao`): o lance (por cabeça, parcela, kg ou @) vira valor por cabeça. Parcelado com juros: média
-  de 1 / (1 + juros) ^ (dia da parcela ÷ 30). A comissão é sobre o valor do lance: soma no custo de quem compra e sai
-  do líquido de quem vende. Referência por categoria (bezerro, bezerra, garrote, novilha, boi, vaca, touro, matriz),
-  em R$ por @, cabeça ou kg. Categoria sem referência é comparada com a arroba do dia. Limite = lance que empata com
-  a referência (compra: ref ÷ (fator + comissão); venda: ref ÷ (fator − comissão)). Rendimento padrão do leilão: 50%.
+- Leilão (`Contas.leilao`), sempre de quem compra. O quadro de condições saiu (pedido do Gustavo, 09/12/2026: quem vai
+  comprar já sabe a condição): lance por cabeça, por kg (× peso) ou por @ (× arrobas, @ = peso ÷ 30) é à vista; por
+  parcela, o app pergunta quantas são (`l-parcelas`, fica salvo) e o valor por cabeça = parcela × nº de parcelas, sem
+  juros. Sem comissão. Referência por categoria (bezerro, bezerra, garrote, novilha, boi, vaca, touro, matriz), em R$
+  por @, cabeça ou kg. Categoria sem referência é comparada com a arroba do dia (ou com o valor do animal). Limite =
+  lance que empata com a referência. `Contas.leilao` ainda aceita comissão, juros e venda (testadas), mas a tela não
+  usa. Listas guardadas antes (de venda ou com comissão) continuam como foram guardadas, até "Novo leilão".
 - Só a logo da Produção, nunca logo de cliente. Cores: verde #5A7224, verde claro #83B929, fundo #F6F3EC, laranja #C9731C.
 
 ## Cuidados
 - O repositório é PÚBLICO: nunca colocar dados de clientes, pesagens, planilhas, senhas ou chaves.
 - Os dados de quem usa ficam no celular (localStorage), nas chaves `calcProducao.v1` (campos e escolhas),
   `calcProducao.pesagem.v1` (pesagem atual), `calcProducao.historico.v1` (pesagens finalizadas),
-  `calcProducao.envios.v1` (fila de envio ao Drive) e `calcProducao.leilao.v1` (lotes arrematados ou vendidos).
+  `calcProducao.envios.v1` (fila de envio ao Drive) e `calcProducao.leilao.v1` (lotes arrematados).
   Não renomear; se mudar o formato, migrar os dados antigos (ninguém pode perder pesagem).
 - Textos da tela em português simples, para quem não é da área de tecnologia. Tela de celular enxuta e objetiva: nada
   de texto de ajuda longo nem conta repetida à vista. Explicações vão em "Como a calculadora faz as contas".

@@ -1,6 +1,6 @@
 """Teste das telas num navegador do tamanho de um celular (Playwright + Chrome).
 Uso: node ferramentas/montar.js site && python3 testes/telas_test.py site testes/saida
-Confere: contas na tela (compra, venda, projeção, lucro, leilão), pesagem com os pesos da planilha da Palmeiras
+Confere: contas na tela (ágio e leilão), pesagem com os pesos da planilha da Palmeiras
 (e com 1.000 animais), PDFs, envio ao Drive (receptor de mentira), dados salvos depois de fechar, funcionamento sem
 internet e atualização automática. Sai com erro se algo falhar."""
 import json
@@ -129,156 +129,158 @@ try:
         ok('versão 1.0.0-' in texto(page, '#rodape'), 'versão no rodapé', texto(page, '#rodape'))
         ok(page.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), 'sem rolagem para o lado')
 
-        # ---------------- COMPRA (quadro "Por cabeça e no lote"; o ágio pelo kg vivo é conferido mais embaixo) ----------------
-        ok(page.is_visible('#c-kg') and not page.is_visible('#c-qtd'), 'compra: à vista só o preço do kg vivo; o resto fica no quadro opcional')
-        page.click('#d-c-calc > summary')
-        ok('Preencha a arroba do dia' in texto(page, '#res-compra'), 'compra vazia pede a arroba')
-        page.fill('#arrobaDia', '320')
-        page.fill('#c-qtd', '10')
-        page.fill('#c-peso', '360')
-        page.click('[data-un="c-precoUn"] button[data-v="cab"]')
-        page.fill('#c-preco', '3.900')
-        r = texto(page, '#res-compra')
-        ok('Perdendo R$ 60,00 por cabeça' in r, 'compra: perdendo R$ 60', r)
-        ok('Ágio de 1,56% sobre a arroba do dia · R$ 600,00 no lote' in r, 'compra: ágio e lote', r)
-        ok('12,00 @ · 360 kg vivo' in r, 'compra: arrobas', r)
-        ok('R$ 325,00' in r, 'compra: preço por @', r)
-        ok('Atualizada hoje' in texto(page, '#arroba-quando'), 'data da arroba')
-        page.click('#d-c-extras > summary')
-        page.fill('#c-frete', '1.000')
-        page.fill('#c-com', '2')
-        r = texto(page, '#res-compra')
-        ok('R$ 4.078,00' in r and 'R$ 339,83' in r, 'compra: custo final com frete e comissão', r)
-        page.fill('#c-frete', '')
-        page.fill('#c-com', '')
-        page.click('#d-proj > summary')
-        page.fill('#p-peso', '540')
-        page.fill('#p-rend', '54')
-        page.fill('#p-tempo', '12')
-        page.fill('#p-custo', '120')
-        page.fill('#p-desc', '1,5')
-        page.fill('#p-mort', '1')
-        r = texto(page, '#res-proj')
-        ok('Lucro previsto de R$ 726,21 por cabeça' in r, 'projeção: lucro (no quadro embaixo do resultado)', r)
-        ok('Lucro previsto' not in texto(page, '#res-compra'), 'projeção fora do resultado da compra')
-        ok('R$ 4.626,21 por cabeça' in r, 'projeção: preço máximo', r)
-        ok('0,493 kg por dia' in r, 'projeção: ganho de peso', r)
-        page.evaluate('window.scrollTo(0,0)')
-        page.wait_for_timeout(300)
-        ok(page.is_visible('#barra') and 'Perdendo R$ 60,00' in texto(page, '#barra'), 'barra de resultado enquanto digita')
-        page.screenshot(path=os.path.join(SAIDA, 'compra.png'), full_page=True)
-
-        # ---------------- VENDA ----------------
-        page.click('#aba-venda')
-        page.click('#d-v-calc > summary')
-        page.fill('#v-qtd', '20')
-        page.fill('#v-peso', '540')
-        page.fill('#v-rend', '54')
-        page.fill('#v-preco', '315')
-        r = texto(page, '#res-venda')
-        ok('Perdendo R$ 97,20 por cabeça' in r, 'venda: perdendo R$ 97,20', r)
-        ok('Deságio de 1,56%' in r, 'venda: deságio', r)
-        page.click('#d-v-extras > summary')
-        page.fill('#v-desc', '1,5')
-        page.click('#d-v-custo > summary')
-        page.fill('#v-pago', '3.900')
-        page.fill('#v-gastos', '1.440')
-        r = texto(page, '#res-venda')
-        ok('R$ 6.031,75' in r, 'venda: líquido', r)
-        r2 = texto(page, '#res-lucro')
-        ok('Lucro de R$ 691,75 por cabeça' in r2, 'venda: lucro (no quadro embaixo do resultado)', r2)
-        ok('R$ 278,87/@' in r2, 'venda: preço mínimo', r2)
-        page.screenshot(path=os.path.join(SAIDA, 'venda.png'), full_page=True)
-
-        # ---------------- LEILÃO (contas conferidas à parte, em Python) ----------------
+        # ---------------- ÁGIO: só o preço do kg vivo e a arroba do dia (Geraldo e Gustavo, 09/12/2026) ----------------
         abas = [x.strip() for x in page.locator('nav.abas button').all_inner_texts()]
-        ok(abas == ['Compra', 'Venda', 'Leilão', 'Pesagem'], 'ordem das abas', str(abas))
+        ok(abas == ['Ágio', 'Leilão', 'Pesagem'], 'abas: Ágio, Leilão e Pesagem', str(abas))
+        ok(page.is_visible('#painel-agio') and texto(page, '#agio-res') == '', 'abre no Ágio, sem resultado enquanto o kg vivo está vazio')
+        page.fill('#ag-kg', '14')
+        ok('Preencha a arroba do dia' in texto(page, '#agio-res'), 'sem a arroba do dia: pede a arroba', texto(page, '#agio-res'))
+        page.fill('#arrobaDia', '320')
+        ok('Atualizada hoje' in texto(page, '#arroba-quando'), 'data da arroba')
+        a = texto(page, '#agio-res')
+        ok('Ágio de 31,25%' in a and 'R$ 420,00 ÷ R$ 320,00 = 1,3125' in a and 'Valor da @\nR$ 420,00\nR$ 14,00 por kg × 30' in a and 'Arroba do dia\nR$ 320,00' in a,
+           'ágio: R$ 14,00 × 30 = R$ 420,00; ÷ R$ 320,00 = 31,25%', a)
+        ok(page.get_attribute('#agio-res .ver', 'class') == 'ver empate' and 'BOM' not in a and 'RUIM' not in a, 'sem referência: não diz se é bom ou ruim')
+        page.fill('#ag-ref', '40')
+        a = texto(page, '#agio-res')
+        ok('BOM PARA COMPRAR' in a and 'R$ 0,93 por kg abaixo da referência de 40%' in a and page.get_attribute('#agio-res .ver', 'class') == 'ver ganha',
+           'referência de 40%: comprando a R$ 14,00 é bom (referência = R$ 14,93 por kg)', a)
+        ok('Referência\nágio de 40%\nR$ 448,00 por @ · R$ 14,93 por kg' in a, 'a referência vira preço por @ e por kg', a)
+        page.click('[data-un="ag-papel"] button[data-v="venda"]')
+        a = texto(page, '#agio-res')
+        ok('RUIM PARA VENDER' in a and page.get_attribute('#agio-res .ver', 'class') == 'ver perde', 'vendendo abaixo da referência: ruim', a)
+        page.fill('#ag-kg', '16')
+        a = texto(page, '#agio-res')
+        ok('BOM PARA VENDER' in a and 'Ágio de 50,00%' in a and 'R$ 1,07 por kg acima da referência de 40%' in a, 'vendendo acima da referência: bom', a)
+        page.click('[data-un="ag-papel"] button[data-v="compra"]')
+        ok('RUIM PARA COMPRAR' in texto(page, '#agio-res'), 'comprando acima da referência: ruim', texto(page, '#agio-res'))
+        page.fill('#ag-kg', '14')
+        page.fill('#ag-ref', '31,25')
+        ok('NA REFERÊNCIA' in texto(page, '#agio-res'), 'na referência', texto(page, '#agio-res'))
+        page.fill('#ag-ref', '40')
+        page.fill('#ag-kg', '10')
+        ok('Deságio de 6,25%' in texto(page, '#agio-res'), 'deságio: R$ 10,00 × 30 = R$ 300,00', texto(page, '#agio-res'))
+        page.fill('#ag-kg', '300')
+        ok('fora do comum' in texto(page, '#agio-res'), 'kg vivo de R$ 300: avisa que parece outra unidade', texto(page, '#agio-res'))
+        page.fill('#ag-kg', '14')
+        page.fill('#arrobaDia', '3.840')
+        ok(texto(page, '#arroba-rot') == 'Valor do animal' and 'digite lá a arroba do dia' in texto(page, '#agio-res'), 'valor do animal no alto: o ágio pede a arroba do dia',
+           texto(page, '#agio-res'))
+        page.fill('#arrobaDia', '320')
+        ok('BOM PARA COMPRAR' in texto(page, '#agio-res'), 'volta para a arroba do dia')
+        ok(page.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), 'ágio: sem rolagem para o lado')
+        page.evaluate('window.scrollTo(0,0)')
+        page.screenshot(path=os.path.join(SAIDA, 'agio.png'))
+
+        # ---------------- LEILÃO (contas conferidas à parte, em Python; @ = peso ÷ 30) ----------------
         page.click('#aba-leilao')
         ok(page.is_visible('#d-l-ref') and not page.is_visible('#d-l-ref[open]'), 'referências do leilão: quadro fechado')
+        ok(page.locator('#d-l-cond').count() == 0 and page.locator('#l-com, #l-nome, [data-un="l-papel"], [data-un="l-pag"]').count() == 0,
+           'leilão sem o quadro de condições (comissão, pagamento, comprando ou vendendo)')
         page.click('#d-l-ref > summary')
         page.fill('#lr-bezerro', '400')
         ok('1 de 8 preenchidas' in texto(page, '#l-ref-resumo'), 'resumo das referências', texto(page, '#l-ref-resumo'))
-        page.click('#d-l-cond > summary')
-        page.fill('#l-nome', 'Leilão Teste Cuiabá')
-        page.fill('#l-com', '5')
-        page.click('[data-un="l-pag"] button[data-v="parc"]')
-        page.fill('#l-juros', '1')
-        ok('comprando · comissão 5% · 30 parcelas' in texto(page, '#l-cond-resumo'), 'resumo das condições', texto(page, '#l-cond-resumo'))
         botoes = [x.strip() for x in page.locator('#l-passos button').all_inner_texts()]
         ok(botoes == ['−10', '+10', '+20', '+50', '+100'], 'botões do lance por cabeça: 10, 20, 50 e 100', str(botoes))
         page.fill('#l-lote', '12')
         page.fill('#l-qtd', '20')
         page.fill('#l-peso', '200')
+        r = texto(page, '#res-leilao')
+        ok('Pode ir até R$ 2.666,67 por cabeça' in r and '= R$ 13,33 por kg · R$ 400,00 por @ · pela referência bezerro' in r, 'leilão: limite por cabeça (à vista)', r)
+        ok(page.is_hidden('#l-parcelas') and page.is_visible('text=Cabeça, kg ou @: à vista.'), 'lance por cabeça: à vista, sem perguntar parcelas')
+        # lance por parcela: pergunta quantas são
         page.click('[data-un="l-lanceUn"] button[data-v="parc"]')
+        ok(page.is_visible('#l-parcelas') and page.is_hidden('text=Cabeça, kg ou @: à vista.'), 'lance por parcela: aparece "Quantas parcelas?"')
         r = texto(page, '#res-leilao')
-        ok('Pode ir até R$ 97,65 por parcela' in r, 'leilão: limite por parcela', r)
-        ok('R$ 2.929,58 por cabeça · R$ 14,65 por kg · R$ 439,44 por @' in r, 'leilão: limite por cabeça, kg e @', r)
+        ok('Preencha o número de parcelas' in r, 'lance por parcela: pede o número de parcelas', r)
+        page.fill('#l-parcelas', '30')
+        r = texto(page, '#res-leilao')
+        ok('Pode ir até R$ 88,89 por parcela (30x)' in r, 'leilão: limite por parcela', r)
+        ok('= R$ 2.666,67 por cabeça · R$ 13,33 por kg · R$ 400,00 por @ · pela referência bezerro' in r, 'leilão: limite por cabeça, kg e @', r)
         ok('Aguardando o lance' in r, 'leilão: espera o lance', r)
-        page.fill('#l-lance', '95')
+        botoes = [x.strip() for x in page.locator('#l-passos button').all_inner_texts()]
+        ok(botoes == ['−1', '+1', '+2', '+5', '+10'], 'botões do lance por parcela: 1, 2, 5 e 10', str(botoes))
+        page.fill('#l-lance', '86')
         r = texto(page, '#res-leilao')
-        ok('Compensa' in r and 'R$ 72,43 por cabeça abaixo da referência bezerro (2,72%) · R$ 1.448,69 no lote' in r, 'leilão: compensa', r)
+        ok('Compensa' in r and 'R$ 86,67 por cabeça abaixo da referência bezerro (3,25%) · R$ 1.733,33 no lote' in r, 'leilão: compensa', r)
         d_ = texto(page, '#res-leilao-det')
-        for trecho in ['R$ 95,00 por parcela (30x)', 'R$ 2.850,00', 'R$ 2.451,73 por cabeça', '+R$ 142,50', 'Custo final por cabeça\nR$ 2.594,23',
-                       'Por kg\nR$ 12,97', 'Por @\nR$ 389,13', 'Referência por cabeça\nR$ 2.666,67', 'Ágio sobre a arroba do dia\n+21,60%',
-                       'R$ 51.884,65']:
-            ok(trecho in d_, 'leilão: conta tem ' + trecho, d_)
+        for trecho in ['Lance\nR$ 86,00 por parcela (30x)', 'Valor por cabeça\nR$ 2.580,00', 'Por kg\nR$ 12,90', 'Por @\nR$ 387,00',
+                       'Referência por cabeça\nR$ 2.666,67', 'Ágio sobre a arroba do dia\n+20,94%', 'Valor do lote (20 cabeças)\nR$ 51.600,00',
+                       'Lote pela referência\nR$ 53.333,33']:
+            ok(trecho in d_, 'leilão: conta tem ' + trecho.replace('\n', ' = '), d_)
+        ok('omiss' not in d_ and 'vista equivalente' not in d_, 'leilão: conta sem comissão e sem juros', d_)
         ok(texto(page, '#l-faixa') == 'Peso de bezerro: até 9 @ (270 kg).', 'faixa de peso do bezerro', texto(page, '#l-faixa'))
-        page.click('#l-passos [data-passo="5"]')
-        ok(page.input_value('#l-lance') == '100', 'botão + 5 no lance', page.input_value('#l-lance'))
+        page.click('#l-passos [data-passo="10"]')
+        ok(page.input_value('#l-lance') == '96', 'botão + 10 no lance', page.input_value('#l-lance'))
         r = texto(page, '#res-leilao')
-        ok('Passou do limite' in r and 'R$ 64,10 por cabeça acima da referência bezerro (2,40%) · R$ 1.282,08 no lote' in r, 'leilão: passou do limite', r)
+        ok('Passou do limite' in r and 'R$ 213,33 por cabeça acima da referência bezerro (8,00%) · R$ 4.266,67 no lote' in r, 'leilão: passou do limite', r)
         page.click('#l-passos [data-passo="-1"]')
-        ok(page.input_value('#l-lance') == '99' and 'R$ 36,80 por cabeça acima' in texto(page, '#res-leilao'), 'botão − 1 no lance')
-        page.fill('#l-lance', '95')
+        ok(page.input_value('#l-lance') == '95' and 'R$ 183,33 por cabeça acima' in texto(page, '#res-leilao'), 'botão − 1 no lance')
+        page.fill('#l-lance', '86')
         page.screenshot(path=os.path.join(SAIDA, 'leilao.png'), full_page=True)
         page.click('#l-arrematei')
         ok(page.input_value('#l-lote') == '13' and page.input_value('#l-lance') == '' and page.input_value('#l-peso') == '', 'próximo lote: nº seguinte e campos limpos')
+        ok(page.input_value('#l-parcelas') == '30', 'próximo lote: o número de parcelas continua')
         ok('Lotes arrematados' in texto(page, '#l-lista-card') and 'Lote 12 · Bezerro' in texto(page, '#l-lista'), 'lote entrou na lista')
-        # novilha sem referência própria: compara com a arroba do dia (R$ 320)
+        # novilha sem referência própria, lance por @ (à vista): compara com a arroba do dia (R$ 320)
         page.click('[data-un="l-cat"] button[data-v="novilha"]')
         page.fill('#l-qtd', '10')
         page.fill('#l-peso', '300')
         page.click('[data-un="l-lanceUn"] button[data-v="arr"]')
-        page.fill('#l-lance', '300')
+        ok(page.is_hidden('#l-parcelas'), 'lance por @: não pergunta parcelas')
+        page.fill('#l-lance', '296')
         r = texto(page, '#res-leilao')
-        ok('Pode ir até R$ 351,55 por @' in r and 'pela arroba do dia' in r, 'leilão: sem referência usa a arroba do dia', r)
-        ok('R$ 469,23 por cabeça abaixo da arroba do dia (14,66%)' in r, 'leilão: novilha compensa', r)
+        ok('Pode ir até R$ 320,00 por @' in r and '= R$ 3.200,00 por cabeça · R$ 10,67 por kg · pela arroba do dia' in r, 'leilão: sem referência usa a arroba do dia', r)
+        ok('R$ 240,00 por cabeça abaixo da arroba do dia (7,50%) · R$ 2.400,00 no lote' in r, 'leilão: novilha compensa', r)
+        ok('Lance\nR$ 296,00 por @ (à vista)' in texto(page, '#res-leilao-det'), 'lance por @ aparece como à vista', texto(page, '#res-leilao-det'))
         page.click('#l-arrematei')
         r = texto(page, '#l-resumo')
-        for trecho in ['Lotes\n2', 'Cabeças\n30', 'Total (custo final)\nR$ 79.192,35', 'Total dos lances\nR$ 87.000,00',
-                       'Média por cabeça\nR$ 2.639,75', 'Média por @\nR$ 339,40', '−R$ 6.140,98 (−7,20%)']:
-            ok(trecho in r, 'leilão: total tem ' + trecho, r)
-        # lista de compras não aceita venda
-        page.click('[data-un="l-papel"] button[data-v="venda"]')
-        ok(texto(page, '#l-arrematei') == 'Vendi', 'botão vira Vendi')
-        page.fill('#l-qtd', '5')
-        page.fill('#l-peso', '300')
-        page.fill('#l-lance', '300')
-        page.click('#l-arrematei')
-        ok('A lista é de compras' in texto(page, '#toast'), 'não mistura compra e venda na lista', texto(page, '#toast'))
-        page.click('[data-un="l-papel"] button[data-v="compra"]')
+        for trecho in ['Lotes\n2', 'Cabeças\n30', 'Total\nR$ 81.200,00', 'Média por cabeça\nR$ 2.706,67', 'Média por @\nR$ 348,00', '−R$ 4.133,33 (−4,84%)']:
+            ok(trecho in r, 'leilão: total tem ' + trecho.replace('\n', ' = '), r)
+        ok('Total dos lances' not in r, 'leilão: sem "total dos lances" (não há comissão)', r)
         page.click('#l-proximo')
         # PDF do leilão
         page.click('#l-pdf')
         page.wait_for_selector('#l-pdf-box:not([hidden])', timeout=20000)
-        ok('Leilao_Teste_Cuiaba_' in texto(page, '#l-pdf-txt'), 'nome do PDF do leilão', texto(page, '#l-pdf-txt'))
+        ok(re.search(r'PDF pronto: Leilao_\d\d-\d\d-\d{4}\.pdf', texto(page, '#l-pdf-txt')) is not None, 'nome do PDF do leilão', texto(page, '#l-pdf-txt'))
         with page.expect_download() as d:
             page.click('#l-baixar')
         pdfl = os.path.join(SAIDA, 'leilao.pdf')
         d.value.save_as(pdfl)
         tl = subprocess.run(['pdftotext', '-layout', pdfl, '-'], capture_output=True, text=True).stdout
-        for trecho in ['LEILÃO - LOTES ARREMATADOS', 'Leilão Teste Cuiabá', 'Bezerro', 'Novilha', 'R$ 95,00 por parcela (30x)', 'R$ 300,00 por @',
-                       'R$ 51.884,65', 'R$ 27.307,71', 'R$ 79.192,35', 'R$ 87.000,00', 'Comissão do leiloeiro: 5%', 'parcelado em 30 parcelas',
+        for trecho in ['LEILÃO - LOTES ARREMATADOS', 'Bezerro', 'Novilha', 'R$ 86,00 por parcela (30x)', 'R$ 296,00 por @',
+                       'R$ 51.600,00', 'R$ 29.600,00', 'R$ 81.200,00', 'Peso médio', '233 kg', 'R$ 348,00',
+                       'Lance por cabeça, kg ou @: à vista.', 'Lance por parcela: valor por cabeça = parcela × nº de parcelas.', '@ = peso ÷ 30',
                        'R$ 3.200,00 *', '* Lote sem referência da categoria: comparado com a arroba do dia.',
                        'Página 1 de 1', 'Produção Consultoria Rural']:
-            ok(trecho in tl, 'PDF do leilão tem: ' + trecho, tl[:400])
+            ok(trecho in tl, 'PDF do leilão tem: ' + trecho, tl[:600])
+        ok('Comissão' not in tl and 'Total dos lances' not in tl and 'juros' not in tl, 'PDF do leilão sem comissão e sem juros', tl[:600])
+        # dados guardados por versões antigas (Compra, Venda e as condições do leilão): saem ao abrir, sem perder a lista
+        page.evaluate("""() => {
+          const e = JSON.parse(localStorage.getItem('calcProducao.v1'));
+          Object.assign(e.campos, {'l-com': '5', 'l-nparc': '1', 'l-juros': '1', 'l-nome': 'Leilão antigo', 'l-rend': '52', 'c-kg': '14', 'v-preco': '300'});
+          Object.assign(e.un, {'l-papel': 'venda', 'l-pag': 'parc', 'c-precoUn': 'kg'});
+          e.abertos['d-l-cond'] = true; e.abertos['d-c-calc'] = true;
+          localStorage.setItem('calcProducao.v1', JSON.stringify(e));
+        }""")
         page.reload()
         page.wait_for_load_state('networkidle')
         ok(page.is_visible('#painel-leilao') and 'Lotes\n2' in texto(page, '#l-resumo'), 'leilão continua salvo depois de fechar')
-        ok(page.input_value('#lr-bezerro') == '400' and page.input_value('#l-com') == '5', 'referências e condições continuam salvas')
+        ok(page.input_value('#lr-bezerro') == '400' and page.input_value('#l-parcelas') == '30', 'referências e número de parcelas continuam salvos')
+        sobras = page.evaluate("""() => [].concat(Object.keys(App.est.campos), Object.keys(App.est.un), Object.keys(App.est.abertos))
+          .filter(k => /^(l-com|l-nparc|l-juros|l-nome|l-rend|l-papel|l-pag|d-l-cond|c-|v-|d-c-)/.test(k))""")
+        ok(sobras == [], 'dados das telas antigas saem ao abrir', str(sobras))
+        page.fill('#l-qtd', '20')
+        page.fill('#l-peso', '200')
+        page.click('[data-un="l-cat"] button[data-v="bezerro"]')
+        page.click('[data-un="l-lanceUn"] button[data-v="parc"]')
+        page.fill('#l-lance', '86')
+        ok('R$ 86,67 por cabeça abaixo da referência bezerro (3,25%)' in texto(page, '#res-leilao'), 'com dados antigos a conta continua sem comissão e sem juros', texto(page, '#res-leilao'))
+        page.click('#l-proximo')
         page.click('#l-novo')
         page.click('#l-novo')
         ok(page.is_hidden('#l-lista-card'), 'novo leilão limpa a lista')
+        ok('As referências continuam' in texto(page, '#toast'), 'novo leilão: aviso', texto(page, '#toast'))
 
         # ---------------- faixa de peso da categoria, com botão para trocar ----------------
         page.click('[data-un="l-cat"] button[data-v="bezerro"]')
@@ -300,83 +302,8 @@ try:
         ok(page.get_attribute('[data-un="lr-touroUn"] button[data-v="arr"]', 'aria-pressed') == 'true', 'referência 386 do touro vira por @ ao sair do campo')
         page.fill('#lr-garrote', '')
         page.fill('#lr-touro', '')
-        # ---------------- VALOR DO ANIMAL no lugar da arroba do dia (Compra e Venda comparam por cabeça) ----------------
-        page.click('#aba-compra')
+        page.click('#aba-agio')
         ok(page.is_hidden('#d-l-ref'), 'referências só no leilão')
-        page.fill('#arrobaDia', '3.840')
-        ok(texto(page, '#arroba-rot') == 'Valor do animal' and texto(page, '#arroba-suf') == 'por cabeça', 'campo do alto vira valor do animal', texto(page, '#arroba-rot'))
-        r = texto(page, '#res-compra')
-        ok('Perdendo R$ 60,00 por cabeça' in r and 'Ágio de 1,56% sobre o valor do animal · R$ 600,00 no lote' in r and 'Valor do animal\nR$ 3.840,00/cab' in r,
-           'compra comparada com o valor do animal', r)
-        ok('a arroba na venda' in texto(page, '#res-proj'), 'projeção pede a arroba na venda quando o alto é o valor do animal', texto(page, '#res-proj'))
-        page.click('#aba-venda')
-        page.fill('#arrobaDia', '6.220,80')
-        r = texto(page, '#res-venda')
-        ok('Perdendo R$ 97,20 por cabeça' in r and 'Deságio de 1,56%: abaixo do valor do animal' in r, 'venda comparada com o valor do animal', r)
-        # preço reconhecido pelo valor: 6.123,60 é por cabeça; 315 volta para por @ ao sair do campo
-        page.fill('#v-preco', '6.123,60')
-        ok(page.get_attribute('[data-un="v-precoUn"] button[data-v="cab"]', 'aria-pressed') == 'true' and 'Perdendo R$ 97,20 por cabeça' in texto(page, '#res-venda'),
-           'preço 6.123,60 vira por cabeça sozinho')
-        page.fill('#v-preco', '315')
-        page.locator('#v-preco').blur()
-        ok(page.get_attribute('[data-un="v-precoUn"] button[data-v="arr"]', 'aria-pressed') == 'true', 'preço 315 volta para por @ ao sair do campo')
-        page.fill('#arrobaDia', '320')
-        ok(texto(page, '#arroba-rot') == 'Arroba do dia' and 'Perdendo R$ 97,20 por cabeça' in texto(page, '#res-venda'), 'volta para a arroba do dia')
-
-        # ---------------- ágio pelo kg vivo: só o preço do kg vivo e a arroba do dia (Geraldo e Gustavo, 09/12/2026) ----------------
-        page.click('#aba-compra')
-        ok(texto(page, '#agio-compra') == '', 'compra: sem o kg vivo, nada de ágio')
-        page.fill('#c-kg', '14')
-        a = texto(page, '#agio-compra')
-        ok('Ágio de 31,25%' in a and 'R$ 420,00 ÷ R$ 320,00 = 1,3125' in a and '@ de compra\nR$ 420,00\nR$ 14,00 por kg × 30' in a and 'Arroba do dia\nR$ 320,00' in a,
-           'compra: ágio só com o kg vivo e a arroba do dia', a)
-        page.evaluate('window.scrollTo(0,0)')
-        page.screenshot(path=os.path.join(SAIDA, 'agio-kg-vivo.png'))
-        page.click('#aba-venda')
-        page.fill('#v-kg', '12')
-        a = texto(page, '#agio-venda')
-        ok('Ágio de 12,50%' in a and 'R$ 360,00 ÷ R$ 320,00 = 1,125' in a and '@ de venda\nR$ 360,00\nR$ 12,00 por kg × 30' in a,
-           'venda: ágio só com o kg vivo (sempre × 30; o rendimento do quadro opcional não entra)', a)
-        page.fill('#v-kg', '300')
-        ok('fora do comum' in texto(page, '#agio-venda'), 'kg vivo de R$ 300: avisa que parece outra unidade', texto(page, '#agio-venda'))
-        page.fill('#v-kg', '12')
-        page.fill('#arrobaDia', '3.840')
-        ok('digite lá a arroba do dia' in texto(page, '#agio-venda'), 'valor do animal no alto: o ágio pede a arroba do dia', texto(page, '#agio-venda'))
-        page.fill('#arrobaDia', '320')
-
-        # ---------------- quadro "Por cabeça e no lote": preço por kg sem o peso também dá o ágio ----------------
-        page.click('#aba-compra')
-        page.fill('#c-peso', '')
-        page.fill('#c-preco', '')
-        page.type('#c-preco', '14')  # tecla por tecla, como no celular: vira por kg já na primeira (antes estava por cabeça)
-        ok(page.get_attribute('[data-un="c-precoUn"] button[data-v="kg"]', 'aria-pressed') == 'true', 'preço 14 vira por kg enquanto digita')
-        r = texto(page, '#res-compra')
-        ok('Ágio de 31,25%' in r and 'R$ 420,00 por @ ÷ R$ 320,00' in r and 'R$ 14,00 por kg × 30' in r and 'Preencha o peso para ver por cabeça e no lote' in r,
-           'compra: ágio pelo preço do kg, sem o peso', r)
-        page.evaluate("document.getElementById('res-compra').scrollIntoView({block: 'center'})")
-        page.screenshot(path=os.path.join(SAIDA, 'agio-kg.png'))
-        page.fill('#c-peso', '200')
-        r = texto(page, '#res-compra')
-        ok('Perdendo R$ 666,67 por cabeça' in r and 'Ágio de 31,25% sobre a arroba do dia' in r and 'R$ 420,00/@ · R$ 14,00 por kg × 30' in r, 'compra com o peso: mesma conta do kg', r)
-        page.fill('#c-peso', '360')
-        page.click('[data-un="c-precoUn"] button[data-v="cab"]')
-        page.fill('#c-preco', '3.900')
-        ok('Perdendo R$ 60,00 por cabeça' in texto(page, '#res-compra'), 'compra volta ao normal')
-        page.click('#aba-venda')
-        page.fill('#v-peso', '')
-        page.fill('#v-rend', '50')
-        page.fill('#v-preco', '')
-        page.type('#v-preco', '12')
-        r = texto(page, '#res-venda')
-        ok('Ágio de 12,50%' in r and 'R$ 360,00 por @ ÷ R$ 320,00' in r and 'R$ 12,00 por kg × 30' in r, 'venda: ágio pelo preço do kg, sem o peso', r)
-        page.fill('#v-rend', '52')
-        r = texto(page, '#res-venda')
-        ok('Ágio de 8,17%' in r and 'R$ 12,00 por kg × 28,85 (rendimento de 52%)' in r, 'venda: com outro rendimento, a conta diz qual', r)
-        page.fill('#v-rend', '54')
-        page.fill('#v-peso', '540')
-        page.fill('#v-preco', '315')
-        page.locator('#v-preco').blur()
-        ok('Perdendo R$ 97,20 por cabeça' in texto(page, '#res-venda'), 'venda volta ao normal')
 
         # ---------------- PESAGEM (pesos da planilha Pesagem_Embarque_Palmeiras) ----------------
         page.click('#aba-pesagem')
@@ -543,8 +470,8 @@ try:
         ok(page.is_visible('#painel-pesagem'), 'abre na última aba usada')
         ok('Cabeças pesadas\n5' in texto(page, '#pz-resumo'), 'pesagem continua salva')
         ok('Abate: rendimento 54,0% · R$ 36.834,08' in texto(page, '#pz-hist'), 'resultado do abate continua salvo')
-        page.click('#aba-compra')
-        ok('Perdendo R$ 60,00 por cabeça' in texto(page, '#res-compra'), 'compra continua salva')
+        page.click('#aba-agio')
+        ok(page.input_value('#ag-kg') == '14' and page.input_value('#ag-ref') == '40' and 'BOM PARA COMPRAR' in texto(page, '#agio-res'), 'ágio e referência continuam salvos')
 
         # ---------------- sem internet ----------------
         pronto = page.evaluate('navigator.serviceWorker.ready.then(() => true)')
@@ -587,7 +514,7 @@ try:
         ok('1.0.0-abc1234' in depois and depois != antes, 'atualizou sozinho para a versão nova', depois)
         page.wait_for_timeout(900)
         ok('atualizado para a versão 1.0.0-abc1234' in texto(page, '#toast'), 'aviso de atualização', texto(page, '#toast'))
-        ok('Cabeças pesadas\n5' in texto(page, '#pz-resumo') or page.is_visible('#painel-compra'), 'dados continuam depois da atualização')
+        ok('Cabeças pesadas\n5' in texto(page, '#pz-resumo') or page.is_visible('#painel-agio'), 'dados continuam depois da atualização')
 
         # pesagem grande (150 animais, 3 lotes): PDF com várias páginas
         page.evaluate("""() => {
@@ -646,11 +573,17 @@ try:
         page.fill('#pz-busca', '')
         page.click('#pz-nova')
         page.click('#pz-nova')
-        ok(texto(page, '#pz-lote-rot') == 'Baia' and page.evaluate("document.getElementById('d-pz-dados').open") and 'Total\n0 cab.' in texto(page, '#pz-cont'),
-           'nova pesagem continua por baia, com os dados abertos', texto(page, '#pz-cont'))
-        page.evaluate("document.getElementById('d-pz-dados').open = true")
-        page.click('#pz-sep [data-sep="lote"]')
-        ok(texto(page, '#pz-lote-rot') == 'Lote', 'volta para lote')
+        ok(texto(page, '#pz-lote-rot') == 'Lote' and page.evaluate("document.getElementById('d-pz-dados').open") and 'Total\n0 cab.' in texto(page, '#pz-cont'),
+           'nova pesagem: volta para lote, com os dados abertos', texto(page, '#pz-cont'))
+        campos = {k: page.input_value('#pz-' + k) for k in ['fazenda', 'tecnico', 'balanca', 'destino', 'rend', 'data', 'lote', 'raca', 'busca']}
+        ok(campos == {'fazenda': '', 'tecnico': '', 'balanca': '', 'destino': '', 'rend': '50', 'data': page.evaluate('App.hoje()'), 'lote': '', 'raca': '', 'busca': ''},
+           'nova pesagem: campos limpos (fazenda, técnico, balança, destino), rendimento 50% e data de hoje', str(campos))
+        ok('Pronto para a próxima pesagem' in texto(page, '#toast'), 'nova pesagem: aviso', texto(page, '#toast'))
+        ok('Fazenda Teste Grande' in texto(page, '#pz-hist'), 'nova pesagem: a anterior continua salva nas finalizadas', texto(page, '#pz-hist')[:300])
+        page.reload()
+        page.wait_for_load_state('networkidle')
+        page.click('#aba-pesagem')
+        ok(page.input_value('#pz-fazenda') == '' and page.input_value('#pz-tecnico') == '', 'nova pesagem: continua limpa depois de fechar')
 
         # pesagem de 1.000 animais: adicionar continua rápido
         page.evaluate("""() => {
@@ -718,7 +651,7 @@ try:
 
         # tela estreita (celular pequeno)
         page.set_viewport_size({'width': 360, 'height': 740})
-        for aba in ['compra', 'venda', 'leilao', 'pesagem']:
+        for aba in ['agio', 'leilao', 'pesagem']:
             page.click('#aba-' + aba)
             ok(page.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), 'sem rolagem para o lado em 360px: ' + aba)
         page.evaluate("document.getElementById('d-pz-dados').open = true")
@@ -727,8 +660,8 @@ try:
         page.screenshot(path=os.path.join(SAIDA, 'pesagem-360.png'), full_page=True)
         page.click('#aba-leilao')
         page.screenshot(path=os.path.join(SAIDA, 'leilao-360.png'), full_page=True)
-        page.click('#aba-compra')
-        page.screenshot(path=os.path.join(SAIDA, 'compra-360.png'))
+        page.click('#aba-agio')
+        page.screenshot(path=os.path.join(SAIDA, 'agio-360.png'))
         nav.close()
 finally:
     servidor.terminate()
