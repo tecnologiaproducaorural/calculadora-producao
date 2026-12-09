@@ -203,6 +203,16 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:8px 16px 24px
 .lote-ar .v small{display:block;font-weight:600;font-size:12.5px}
 .lote-ar .v small.pos{color:var(--ganha-tx)}
 .lote-ar .v small.neg{color:var(--perde-tx)}
+.botoes-raca{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.botoes-raca button{border:0;border-radius:20px;background:var(--neutro-bg);color:var(--tx);font-weight:600;font-size:15px;min-height:42px;padding:0 16px}
+.botoes-raca button[aria-pressed=true]{background:var(--verde);color:#fff}
+.hist{flex-wrap:wrap}
+.hist .st{flex-basis:100%;font-size:14px;margin-top:-2px}
+.hist .st .env{margin:0}
+.hist .abate-lnk{padding:0;margin-top:4px;text-align:left;font-size:14px}
+.editar.abate{margin-top:0}
+.editar.abate h3.sub{margin-top:0}
+.editar.abate .linhas{margin-top:10px}
 @media (max-width:360px){.grade.tres,.grade.dupla{grid-template-columns:1fr 1fr}.grade.dupla .campo input{font-size:17px}.refs{grid-template-columns:60px 1fr auto}.seg.cats button{font-size:13px}}
 @media (max-width:360px){.grade{grid-template-columns:1fr}.btn.add{min-width:96px}.ver .t{font-size:20px}}
 @media print{.abas,.acoes,.barra,.toast,.faixa,.instalar{display:none!important}}
@@ -432,6 +442,9 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:8px 16px 24px
       <div class="grade dupla">
         <div class="f"><label for="pz-lote" id="pz-lote-rot">Lote</label><div class="campo"><input id="pz-lote" data-pzr="lote" autocomplete="off" placeholder="Ex.: 1"></div></div>
         <div class="f"><label for="pz-raca">Raça</label><div class="campo"><input id="pz-raca" data-pzr="raca" list="pz-racas" autocomplete="off" autocapitalize="words" placeholder="Ex.: Nelore"></div></div>
+      </div>
+      <div class="botoes-raca" id="pz-botoes-raca" role="group" aria-label="Raça: toque para escolher"></div>
+      <div class="grade dupla">
         <div class="f"><label for="pz-brinco">Brinco / ID</label><div class="campo"><input id="pz-brinco" data-pzr="brinco" autocomplete="off" placeholder="opcional"></div></div>
         <div class="f"><label for="pz-obs">Observação</label><div class="campo"><input id="pz-obs" data-pzr="obs" autocomplete="off" placeholder="opcional"></div></div>
       </div>
@@ -479,7 +492,8 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:8px 16px 24px
       <li><b>Lucro da venda:</b> líquido recebido − quanto pagou − gastos. O preço mínimo é o que deixa o lucro em zero.</li>
       <li><b>Leilão:</b> o lance vira valor por cabeça (parcela × nº de parcelas, kg × peso, ou @ × arrobas). Parcelado com juros: cada parcela é trazida para à vista. A comissão (sobre o valor do lance) soma no custo de quem compra e sai do líquido de quem vende. Compara com a referência da categoria (por @, cabeça ou kg); sem referência, com a arroba do dia. O limite é o lance que empata com a referência.</li>
       <li><b>Faixas de peso (leilão):</b> bezerro até 9 @ (270 kg), garrote de 9 a 11 @, boi acima de 11 @; bezerra até 8 @ (240 kg), novilha de 8 a 11 @, vaca acima de 11 @ (@ = peso ÷ 30). Base: categorias da Scot Consultoria (bezerro de desmama 6 a 6,5 @ e de ano 8 @, garrote 10 @, boi magro 12,5 @; bezerra de desmama 6 @ e de ano 7 @, novilha 9 @, vaca magra 11 @). O aviso só aparece quando o peso passa mais de 1 @ da faixa.</li>
-      <li><b>Pesagem:</b> peso em @ = kg × rendimento ÷ 15. Valor = arrobas × arroba do dia (se preenchida). Mesmas contas da planilha de embarque. Nos dados da pesagem, escolha se os animais são separados por lote (a pasto) ou por baia (confinamento). Lote e raça continuam preenchidos de um animal para o outro; com mais de uma raça, o PDF mostra a média de cada uma.</li>
+      <li><b>Pesagem:</b> peso em @ = kg × rendimento ÷ 15. Valor = arrobas × arroba do dia (se preenchida). Mesmas contas da planilha de embarque. Nos dados da pesagem, escolha se os animais são separados por lote (a pasto) ou por baia (confinamento). Lote e raça continuam preenchidos de um animal para o outro; para trocar a raça, toque no botão dela. Com mais de uma raça, o resumo e o PDF mostram a média de cada uma.</li>
+      <li><b>Abate:</b> nas pesagens finalizadas, toque em "Lançar resultado do abate" e digite o peso de carcaça do romaneio (total do lote), o valor da @ vendida e a bonificação. Rendimento de carcaça = peso de carcaça ÷ peso vivo pesado na fazenda. Valor = @ de carcaça × valor da @ + bonificação.</li>
     </ul>
     <p>Use a arroba do dia na <b>mesma base</b> da proposta: à vista ou a prazo, com ou sem Funrural. Os resultados são estimativas para apoiar a decisão.</p>
   </details>

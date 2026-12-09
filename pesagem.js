@@ -1,6 +1,7 @@
 /* Tela de PESAGEM: lote (a pasto) ou baia (confinamento), raça, brinco, peso e observação; contagem e médias por lote ou
    baia; valor com a arroba do dia; finalizar gera o PDF (pdf.js). Mesmas contas da planilha "Pesagem_Embarque"
-   (aba Resumo). Tudo fica salvo no celular; a pesagem finalizada vai sozinha para o Drive da Produção (envio.js). */
+   (aba Resumo). Tudo fica salvo no celular; a pesagem finalizada vai sozinha para o Drive da Produção (envio.js).
+   Depois do abate, o resultado do frigorífico (peso de carcaça, @ vendida, bonificação) é lançado na pesagem finalizada. */
 (function () {
   'use strict';
   var A = window.App, $ = A.$, nf = A.nf, brl = A.brl, esc = A.esc;
@@ -12,6 +13,8 @@
   // sugestões do campo Raça (pode escrever qualquer outra; as já usadas na pesagem também aparecem)
   var RACAS = ['Nelore', 'Anelorado', 'Angus', 'Brangus', 'Cruzado', 'Meio-sangue Angus', 'Senepol', 'Tabapuã', 'Guzerá',
     'Brahman', 'Hereford', 'Braford', 'Caracu', 'Mestiço'];
+  // botões de raça para alternar com um toque: estas três e as que já foram usadas na pesagem (ordem fixa, até 8)
+  var RACAS_RAPIDAS = ['Nelore', 'Angus', 'Cruzado'], MAX_BOTOES_RACA = 8;
 
   function rascVazio(lote, raca) { return { lote: lote || '', raca: raca || '', brinco: '', peso: '', obs: '' }; }
   function nova(base) {
@@ -31,6 +34,7 @@
     CAMPOS.forEach(function (k) { if (p[k] == null) p[k] = k === 'rend' ? '50' : ''; });
     p.animais = p.animais.filter(function (a) { return a && typeof a.peso === 'number' && a.peso > 0; });
     p.animais.forEach(function (a, i) { a.n = i + 1; a.lote = a.lote || ''; a.raca = a.raca || ''; a.brinco = a.brinco || ''; a.obs = a.obs || ''; });
+    if (p.abate && typeof p.abate !== 'object') delete p.abate;
     return p;
   }
   function grupo() { return Contas.nomeGrupo(pz.separar); }
@@ -86,6 +90,22 @@
       if (k && !vistas[k]) { vistas[k] = true; h += '<option value="' + esc(limpaRaca(x)) + '">'; }
     });
     if (h !== racasHtml) { racasHtml = h; $('pz-racas').innerHTML = h; }
+  }
+  /* Botões de raça: um toque troca a raça do próximo animal (sem fechar o teclado do peso). */
+  var botoesHtml = null;
+  function renderBotoesRaca() {
+    var vistas = Object.create(null), atual = Contas.chaveRaca($('pz-raca').value), n = 0, h = '';
+    RACAS_RAPIDAS.concat(pz.animais.map(function (a) { return a.raca; })).forEach(function (x) {
+      var k = Contas.chaveRaca(x);
+      if (!k || vistas[k] || n >= MAX_BOTOES_RACA) return;
+      vistas[k] = true; n++;
+      h += '<button type="button" data-raca="' + esc(limpaRaca(x)) + '" aria-pressed="' + (k === atual) + '">' + esc(limpaRaca(x)) + '</button>';
+    });
+    if (h !== botoesHtml) { botoesHtml = h; $('pz-botoes-raca').innerHTML = h; }
+  }
+  function escolherRaca(x) {
+    $('pz-raca').value = x; pz.rascunho.raca = x; pendente = null; salvarPz();
+    renderBotoesRaca(); focoPeso();
   }
 
   /* ---------- adicionar animal ---------- */
@@ -161,15 +181,17 @@
       }
       h += '</div>';
       if (!isFinite(r.arroba)) h += '<p class="nota">Preencha a arroba do dia (no alto) para ver o valor do gado pesado.</p>';
-      if (lots.length > 1 || (lots[0] && lots[0].chave)) {
-        h += '<h3 class="sub">Por ' + g.nome + '</h3><div class="linhas">';
-        lots.forEach(function (l) {
-          h += '<div class="lin lote"><span><b>' + (l.chave ? g.Nome + ' ' + esc(l.lote) : 'Sem ' + g.nome) + '</b> · ' + l.cab + ' cab.' +
+      var porGrupo = function (titulo, grupos, nomeDe) {
+        h += '<h3 class="sub">' + titulo + '</h3><div class="linhas">';
+        grupos.forEach(function (l) {
+          h += '<div class="lin lote"><span><b>' + nomeDe(l) + '</b> · ' + l.cab + ' cab.' +
             '<small>total ' + nf(l.kgTot, 1) + ' kg' + (isFinite(r.arroba) ? ' · ' + brl(l.valor) : '') + '</small></span>' +
             '<b>' + nf(l.mediaKg, 1) + ' kg<small>média · ' + nf(l.mediaArr) + ' @</small></b></div>';
         });
         h += '</div>';
-      }
+      };
+      if (lots.length > 1 || (lots[0] && lots[0].chave)) porGrupo('Por ' + g.nome, lots, function (l) { return l.chave ? g.Nome + ' ' + esc(l.lote) : 'Sem ' + g.nome; });
+      if (r.temRaca && r.racas.length > 1) porGrupo('Por raça', r.racas, function (x) { return x.chave ? esc(x.raca) : 'Sem raça'; });
       h += '<div class="acoes mais"><button type="button" class="btn sec" id="pz-venda">Levar média para a Venda</button></div>';
     }
     $('pz-resumo').innerHTML = h;
@@ -177,6 +199,7 @@
     $('pz-lista-dica').hidden = !r.cab;
     renderLista();
     atualizarRacas();
+    renderBotoesRaca();
     $('pz-finalizar').disabled = !r.cab;
   }
   /* Lista: os últimos 30 (rápido mesmo com 1.000 animais); a busca procura nº, brinco, raça, lote (ou baia) ou observação em todos. */
@@ -250,16 +273,104 @@
     A.avisar('historico-mudou');
     if (apagadas) A.toast(apagadas === 1 ? 'A pesagem mais antiga (já enviada) saiu do histórico para liberar espaço.' : apagadas + ' pesagens antigas (já enviadas) saíram do histórico para liberar espaço.');
   }
+  /* Envio e abate de cada pesagem finalizada (a linha de baixo, que muda sozinha). */
+  function statusHist(p, r) {
+    var envio = A.Envio && A.Envio.rotulo ? A.Envio.rotulo(p.id) : '';
+    var ab = p.abate ? Contas.resultadoAbate(r || resumo(p), p.abate) : { ok: false }, txt;
+    if (ab.ok) txt = 'Abate: rendimento ' + nf(ab.rend, 1) + '%' + (isFinite(ab.total) ? ' · ' + brl(ab.total) : '') + (p.abate.pdf === false ? ' · falta atualizar o PDF' : '');
+    else txt = 'Lançar resultado do abate';
+    envio = envio.replace(/^<br>/, '');
+    return envio + (envio ? '<br>' : '') + '<button type="button" class="lnk abate-lnk" data-habate="' + esc(p.id) + '">' + txt + '</button>';
+  }
   function renderHist() {
-    var card = $('pz-hist-card');
-    if (!hist.length) { card.hidden = true; return; }
+    var card = $('pz-hist-card'), lista = $('pz-hist');
+    if (!hist.length) { card.hidden = true; abateAberto = null; return; }
     card.hidden = false;
-    $('pz-hist').innerHTML = hist.map(function (p) {
+    var ids = hist.map(function (p) { return p.id; }).join(',');
+    var ed = $('ab-ed');
+    // digitando o abate: só troca os textos de status, sem refazer o quadro (o teclado não fecha)
+    if (ed && abateAberto && ed.getAttribute('data-id') === abateAberto && ed.contains(document.activeElement) && lista.getAttribute('data-ids') === ids) {
+      hist.forEach(function (p) { var s = lista.querySelector('[data-hstatus="' + esc(p.id) + '"]'); if (s) s.innerHTML = statusHist(p); });
+      return;
+    }
+    if (abateAberto && !acharHist(abateAberto)) abateAberto = null;
+    lista.setAttribute('data-ids', ids);
+    lista.innerHTML = hist.map(function (p) {
       var r = resumo(p);
-      var envio = A.Envio && A.Envio.rotulo ? A.Envio.rotulo(p.id) : '';
-      return '<div class="hist"><div class="d"><b>' + esc(p.fazenda || 'Sem fazenda') + '</b>' + A.dataBR(p.data) + ' · ' + r.cab + ' cab. · média ' + nf(r.mediaKg, 1) + ' kg' + envio + '</div>' +
-        '<button type="button" class="btn sec peq" data-hpdf="' + p.id + '">PDF</button><button type="button" class="btn sec peq" data-habrir="' + p.id + '">Abrir</button><button type="button" class="btn sec peq" data-hapagar="' + p.id + '">Apagar</button></div>';
+      return '<div class="hist"><div class="d"><b>' + esc(p.fazenda || 'Sem fazenda') + '</b>' + A.dataBR(p.data) + ' · ' + r.cab + ' cab. · média ' + nf(r.mediaKg, 1) + ' kg</div>' +
+        '<button type="button" class="btn sec peq" data-hpdf="' + p.id + '">PDF</button><button type="button" class="btn sec peq" data-habrir="' + p.id + '">Abrir</button><button type="button" class="btn sec peq" data-hapagar="' + p.id + '">Apagar</button>' +
+        '<div class="st" data-hstatus="' + esc(p.id) + '">' + statusHist(p, r) + '</div></div>' +
+        (abateAberto === p.id ? editorAbate(p, r) : '');
     }).join('');
+  }
+
+  /* ---------- resultado do abate (romaneio do frigorífico), lançado na pesagem finalizada ---------- */
+  var abateAberto = null;
+  function editorAbate(p, r) {
+    var a = p.abate || {}, un = a.un === 'arr' ? 'arr' : 'kg';
+    return '<div class="editar abate" id="ab-ed" data-id="' + esc(p.id) + '"><h3 class="sub">Resultado do abate</h3>' +
+      '<div class="f"><label for="ab-carcaca">Peso de carcaça (total do lote)</label>' +
+      '<div class="seg" role="group" aria-label="Unidade do peso de carcaça" id="ab-un"><button type="button" data-abun="kg" aria-pressed="' + (un === 'kg') + '">kg</button><button type="button" data-abun="arr" aria-pressed="' + (un === 'arr') + '">@</button></div>' +
+      '<div class="campo"><input id="ab-carcaca" data-pzr="ab" data-ab="carcaca" inputmode="decimal" autocomplete="off" placeholder="do romaneio do frigorífico" value="' + esc(a.carcaca || '') + '"><span class="suf" id="ab-suf">' + (un === 'arr' ? '@' : 'kg') + '</span></div></div>' +
+      '<div class="f"><label for="ab-arroba">Valor da @ vendida</label><div class="campo"><span class="pre">R$</span><input id="ab-arroba" data-pzr="ab" data-ab="arroba" inputmode="decimal" autocomplete="off" placeholder="0,00" value="' + esc(a.arroba || '') + '"><span class="suf">por @</span></div></div>' +
+      '<div class="f"><label for="ab-bonif">Bonificação (total do lote)</label><div class="campo"><span class="pre">R$</span><input id="ab-bonif" data-pzr="ab" data-ab="bonif" inputmode="decimal" autocomplete="off" placeholder="se tiver" value="' + esc(a.bonif || '') + '"></div></div>' +
+      '<div class="f"><label for="ab-cab">Cabeças abatidas</label><div class="campo"><input id="ab-cab" data-pzr="ab" data-ab="cab" inputmode="numeric" autocomplete="off" placeholder="' + r.cab + '" value="' + esc(a.cab || '') + '"></div></div>' +
+      '<div id="ab-res">' + resultadoAbateHtml(p, r) + '</div>' +
+      '<div class="acoes"><button type="button" class="btn peq" id="ab-salvar">Atualizar PDF e enviar</button><button type="button" class="btn sec peq" id="ab-fechar">Fechar</button></div></div>';
+  }
+  function resultadoAbateHtml(p, r) {
+    var ab = Contas.resultadoAbate(r, p.abate);
+    if (!ab.ok) return '<p class="nota">Digite o peso de carcaça do romaneio para ver o rendimento.</p>';
+    var h = '<div class="linhas">';
+    h += A.lin('Rendimento de carcaça', nf(ab.rend, 2) + '%' + (isFinite(ab.rendPesagem) ? '<small>na pesagem: ' + nf(ab.rendPesagem, 1) + '%</small>' : ''), 'forte');
+    h += A.lin('Carcaça', nf(ab.arr) + ' @<small>' + nf(ab.arrCab) + ' @ por cabeça</small>');
+    if (isFinite(ab.total)) {
+      h += A.lin('Venda', brl(ab.bruto));
+      if (ab.bonif) h += A.lin('Bonificação', brl(ab.bonif));
+      h += A.lin('Valor total', brl(ab.total), 'forte');
+      h += A.lin('Por cabeça', brl(ab.porCab) + '<small>' + brl(ab.porKgVivo) + ' por kg vivo</small>');
+    }
+    h += '</div>';
+    if (!isFinite(ab.total)) h += '<p class="nota">Digite o valor da @ vendida para ver o valor da venda.</p>';
+    return h + A.avisos(ab.avisos);
+  }
+  function pesagemDoAbate() { var ed = $('ab-ed'); return ed ? acharHist(ed.getAttribute('data-id')) : null; }
+  // a pesagem aberta na tela é a mesma do histórico: leva o abate junto
+  function abateMudou(h) {
+    h.abate.pdf = false;
+    if (pz.id === h.id) { pz.abate = JSON.parse(JSON.stringify(h.abate)); salvarPz(); }
+    salvarHist();
+    $('ab-res').innerHTML = resultadoAbateHtml(h, resumo(h));
+    var s = $('pz-hist').querySelector('[data-hstatus="' + esc(h.id) + '"]'); if (s) s.innerHTML = statusHist(h);
+  }
+  function aplicarUnAbate(un) {
+    document.querySelectorAll('#ab-un button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-abun') === un)); });
+    $('ab-suf').textContent = un === 'arr' ? '@' : 'kg';
+  }
+  function digitouAbate(t) {
+    var h = pesagemDoAbate(); if (!h) return;
+    var k = t.getAttribute('data-ab');
+    h.abate = h.abate || { un: 'kg' };
+    h.abate[k] = t.value;
+    if (k === 'carcaca') {
+      if (!t.value.trim()) delete h.abate.unManual;
+      else if (!h.abate.unManual) { // kg ou @ pelo valor digitado
+        var u = Contas.unidadeCarcaca(Contas.lerNumero(t.value), resumo(h).kgTot);
+        if (u && u !== (h.abate.un || 'kg')) { h.abate.un = u; aplicarUnAbate(u); }
+      }
+    }
+    abateMudou(h);
+  }
+  function salvarAbate() {
+    var h = pesagemDoAbate(); if (!h) return;
+    if (!Contas.resultadoAbate(resumo(h), h.abate).ok) { A.toast('Digite o peso de carcaça do romaneio.'); $('ab-carcaca').focus(); return; }
+    h.abate.pdf = true;
+    if (pz.id === h.id) { pz.abate = JSON.parse(JSON.stringify(h.abate)); salvarPz(); }
+    salvarHist();
+    abateAberto = null; renderHist();
+    var copia = JSON.parse(JSON.stringify(h));
+    A.avisar('pesagem-finalizada', { p: copia, pdfPronto: gerarPdf(h, null) });
+    A.toast('Resultado do abate salvo. O PDF novo vai para o Drive da Produção.');
   }
   function acharHist(id) { return hist.filter(function (h) { return h.id === id; })[0]; }
 
@@ -330,12 +441,16 @@
         pz[k] = t.value; salvarPz(); render(); return;
       }
       if (t.id === 'pz-busca') { editando = null; renderLista(); return; }
+      if (t.getAttribute && t.getAttribute('data-pzr') === 'ab') { digitouAbate(t); return; }
       if (t.hasAttribute && t.getAttribute('data-pzr') && t.getAttribute('data-pzr') !== 'ed') {
         pz.rascunho[t.getAttribute('data-pzr')] = t.value; pendente = null; salvarPz();
         if (t.id === 'pz-lote') render();
+        if (t.id === 'pz-raca') renderBotoesRaca();
       }
     });
     $('pz-peso').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); adicionar(); } });
+    // tocar no botão da raça não tira o foco do peso (o teclado continua aberto)
+    $('pz-botoes-raca').addEventListener('mousedown', function (ev) { if (ev.target.closest && ev.target.closest('button')) ev.preventDefault(); });
     $('pz-busca').setAttribute('data-enter-proprio', '');
     $('pz-busca').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); this.blur(); } });
     $('pz-add').addEventListener('click', adicionar);
@@ -356,6 +471,20 @@
       if (!b) return;
       if (b.id === 'pz-desfazer') { desfazer(); return; }
       if (b.hasAttribute('data-sep')) { trocarGrupo(b.getAttribute('data-sep')); return; }
+      if (b.hasAttribute('data-raca')) { escolherRaca(b.getAttribute('data-raca')); return; }
+      if (b.hasAttribute('data-habate')) {
+        var ida = b.getAttribute('data-habate');
+        abateAberto = abateAberto === ida ? null : ida; renderHist();
+        if (abateAberto && $('ab-ed')) { $('ab-ed').scrollIntoView({ behavior: 'smooth', block: 'start' }); if (!$('ab-carcaca').value) $('ab-carcaca').focus({ preventScroll: true }); }
+        return;
+      }
+      if (b.hasAttribute('data-abun')) {
+        var hb = pesagemDoAbate(); if (!hb) return;
+        hb.abate = hb.abate || {}; hb.abate.un = b.getAttribute('data-abun') === 'arr' ? 'arr' : 'kg'; hb.abate.unManual = true;
+        aplicarUnAbate(hb.abate.un); abateMudou(hb); return;
+      }
+      if (b.id === 'ab-salvar') { salvarAbate(); return; }
+      if (b.id === 'ab-fechar') { abateAberto = null; renderHist(); return; }
       if (b.id === 'pz-mostrar') { mostrarTodos = !mostrarTodos; renderLista(); return; }
       if (b.id === 'pz-venda') {
         var r = resumo();
