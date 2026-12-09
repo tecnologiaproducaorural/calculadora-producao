@@ -340,9 +340,41 @@
     return o;
   }
 
+  /* ABATE: o que o frigorífico devolve depois da pesagem de embarque. res = resumoPesagem(...); ab = { carcaca (peso de
+     carcaça TOTAL do lote), un: 'kg' | 'arr', cab (abatidas; vazio = as pesadas), arroba (R$/@ vendida), bonif (R$, total) },
+     com números ou textos digitados. Rendimento real = carcaça ÷ peso vivo pesado na fazenda (das cabeças abatidas). */
+  function numOuTexto(v) { return typeof v === 'number' ? v : lerNumero(v); }
+  function resultadoAbate(res, ab) {
+    ab = ab || {};
+    var carc = numOuTexto(ab.carcaca);
+    if (!pos(carc) || !res || !(res.cab > 0)) return { ok: false };
+    var un = ab.un === 'arr' ? 'arr' : 'kg';
+    var cabDig = numOuTexto(ab.cab), cab = pos(cabDig) ? Math.round(cabDig) : res.cab;
+    var kgVivo = cab === res.cab ? res.kgTot : res.mediaKg * cab;
+    var carcKg = un === 'arr' ? carc * 15 : carc;
+    var A = numOuTexto(ab.arroba), B = numOuTexto(ab.bonif);
+    var o = { ok: true, avisos: [], cab: cab, un: un, kgVivo: kgVivo, carcKg: carcKg, arr: carcKg / 15, rend: carcKg / kgVivo * 100,
+      rendPesagem: res.rend, arroba: pos(A) ? A : NaN, bonif: isFinite(B) ? B : 0 };
+    o.arrCab = o.arr / cab; o.kgCab = carcKg / cab;
+    o.bruto = isFinite(o.arroba) ? o.arr * o.arroba : NaN;
+    o.total = isFinite(o.bruto) ? o.bruto + o.bonif : NaN;
+    o.porCab = o.total / cab; o.porKgVivo = o.total / kgVivo; o.porArr = o.total / o.arr;
+    if (o.rend < 40 || o.rend > 68) o.avisos.push('Rendimento de ' + nf(o.rend, 1) + '% está fora do comum. Confira se o peso de carcaça é o total do lote e se está em ' + (un === 'arr' ? '@' : 'kg') + '.');
+    if (cab > res.cab) o.avisos.push('Mais cabeças abatidas (' + cab + ') do que pesadas (' + res.cab + '). Confira.');
+    return o;
+  }
+  /* Peso de carcaça total: em kg ou em @? Os dois diferem 15 vezes, e o rendimento fica entre 30% e 85%: só um serve. '' = nenhum. */
+  function unidadeCarcaca(v, kgVivo) {
+    if (!pos(v) || !pos(kgVivo)) return '';
+    if (v / kgVivo >= 0.3 && v / kgVivo <= 0.85) return 'kg';
+    if (v * 15 / kgVivo >= 0.3 && v * 15 / kgVivo <= 0.85) return 'arr';
+    return '';
+  }
+
   var Contas = {
     lerNumero: lerNumero, fatorPrazo: fatorPrazo, animal: animal, compra: compra, venda: venda,
     resumoPesagem: resumoPesagem, chaveLote: chaveLote, chaveRaca: chaveRaca, nomeGrupo: nomeGrupo, DIAS_MES: DIAS_MES,
+    resultadoAbate: resultadoAbate, unidadeCarcaca: unidadeCarcaca,
     leilao: leilao, fatorParcelas: fatorParcelas, refPorCabeca: refPorCabeca,
     unidadeProvavel: unidadeProvavel, unidadeBase: unidadeBase, FAIXAS: FAIXAS, faixaPeso: faixaPeso, conferirFaixa: conferirFaixa
   };

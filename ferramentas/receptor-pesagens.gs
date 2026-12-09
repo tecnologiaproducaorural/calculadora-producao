@@ -4,9 +4,9 @@
  * Cada pesagem finalizada no aplicativo chega aqui e fica guardada no Google Drive desta conta:
  *   - pasta "Aplicativo - Pesagens" > uma pasta por fazenda > PDF da pesagem;
  *   - planilha "Registro de pesagens" (dentro de "Aplicativo - Pesagens"):
- *       aba "Pesagens": uma linha por pesagem, com o link do PDF;
+ *       aba "Pesagens": uma linha por pesagem, com o link do PDF (e o resultado do abate, quando lançado);
  *       aba "Animais": uma linha por animal pesado (com lote ou baia e raça).
- * Se a mesma pesagem chegar de novo (finalizada outra vez), o PDF e as linhas dela são trocados pelos novos.
+ * Se a mesma pesagem chegar de novo (finalizada outra vez ou com o abate lançado), o PDF e as linhas dela são trocados.
  * Colunas novas entram sempre no fim; numa planilha antiga, o cabeçalho é completado sozinho no próximo envio.
  *
  * Como publicar (uma vez, na conta Google da Produção):
@@ -21,7 +21,8 @@ var CHAVE = 'producao-pesagem-2026'; // a mesma do aplicativo (config.js). Não 
 
 var COLS_PESAGENS = ['Recebida em', 'Data da pesagem', 'Fazenda', 'Técnico', 'Destino', 'Balança', 'Hora início', 'Hora fim',
   'Cabeças', 'Peso total (kg)', 'Média (kg)', 'Média (@)', 'Rendimento (%)', 'Arroba (R$/@)', 'Valor total (R$)', 'Lotes / baias',
-  'PDF', 'Código da pesagem', 'Versão do app', 'Separado por', 'Raças'];
+  'PDF', 'Código da pesagem', 'Versão do app', 'Separado por', 'Raças',
+  'Cabeças abatidas', 'Peso de carcaça (kg)', 'Rendimento de carcaça (%)', 'Arroba vendida (R$/@)', 'Bonificação (R$)', 'Valor do abate (R$)'];
 var COLS_ANIMAIS = ['Código da pesagem', 'Data da pesagem', 'Fazenda', 'Nº', 'Lote / baia', 'Brinco / ID', 'Peso (kg)', 'Peso (@)', 'Observação',
   'Raça'];
 
@@ -91,10 +92,11 @@ function cabecalho_(aba, cols) {
 
 function registrarPesagem_(ss, d, link) {
   var aba = ss.getSheetByName('Pesagens');
-  var r = d.resumo || {};
+  var r = d.resumo || {}, ab = d.abate || {};
   var linha = [new Date(), d.data, d.fazenda, d.tecnico, d.destino, d.balanca, d.horaIni, d.horaFim,
     r.cab, r.kgTot, r.mediaKg, r.mediaArr, d.rend, r.arroba, r.valorTot, r.lotes, link, d.id, d.versao,
-    d.separar || 'Lote', r.racas].map(seguro_);
+    d.separar || 'Lote', r.racas,
+    ab.cab, ab.carcacaKg, ab.rendimento, ab.arroba, ab.bonificacao, ab.valorTotal].map(seguro_);
   var col = COLS_PESAGENS.indexOf('Código da pesagem') + 1;
   var n = aba.getLastRow();
   if (n > 1) {

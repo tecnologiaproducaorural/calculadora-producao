@@ -296,5 +296,31 @@ igual(C.chaveRaca(' Meio-sangue  Angus '), 'MEIO-SANGUE ANGUS', 'chave da raça'
 igual([C.nomeGrupo('baia').Nome, C.nomeGrupo('lote').Nome, C.nomeGrupo(undefined).nome, C.nomeGrupo('baia').informado, C.nomeGrupo('lote').informado],
   ['Baia', 'Lote', 'lote', 'informada', 'informado'], 'lote (pasto) ou baia (confinamento)');
 
+// ---------- abate: rendimento real e valor da venda (pesos da Palmeiras: 3.154 kg vivos em 5 cabeças) ----------
+const rp = C.resumoPesagem(pesos, 52, NaN);
+let ab = C.resultadoAbate(rp, { carcaca: '1.703,16', un: 'kg', arroba: '320', bonif: '500' });
+igual(ab.ok, true, 'abate ok');
+perto(ab.rend, 54, 1e-9, 'rendimento real: 1.703,16 kg de carcaça ÷ 3.154 kg vivos = 54%');
+perto(ab.arr, 113.544, 1e-9, '@ de carcaça');
+perto(ab.arrCab, 22.7088, 1e-9, '@ por cabeça');
+perto(ab.bruto, 113.544 * 320, 1e-9, 'venda: @ × valor da @');
+perto(ab.total, 113.544 * 320 + 500, 1e-9, 'valor total com bonificação');
+perto(ab.porCab, (113.544 * 320 + 500) / 5, 1e-9, 'valor por cabeça');
+perto(ab.porKgVivo, (113.544 * 320 + 500) / 3154, 1e-9, 'valor por kg vivo');
+igual([ab.rendPesagem, ab.avisos.length], [52, 0], 'rendimento usado na pesagem, sem avisos');
+ab = C.resultadoAbate(rp, { carcaca: '113,544', un: 'arr', arroba: 320 });
+perto(ab.carcKg, 1703.16, 1e-9, 'carcaça em @ vira kg');
+igual(ab.bonif, 0, 'sem bonificação');
+igual(Number.isNaN(C.resultadoAbate(rp, { carcaca: '1.703,16' }).total), true, 'sem o valor da @: só o rendimento');
+ab = C.resultadoAbate(rp, { carcaca: '1.300', cab: '4' });
+perto(ab.kgVivo, 630.8 * 4, 1e-9, '4 abatidas: peso vivo pela média');
+perto(ab.rend, 1300 / (630.8 * 4) * 100, 1e-9, 'rendimento das abatidas');
+igual(C.resultadoAbate(rp, { carcaca: '1.703,16', cab: '6' }).avisos.some(a => a.indexOf('Mais cabeças abatidas') >= 0), true, 'aviso: mais abatidas que pesadas');
+igual(C.resultadoAbate(rp, { carcaca: '300' }).avisos.some(a => a.indexOf('fora do comum') >= 0), true, 'aviso: rendimento fora do comum');
+igual(C.resultadoAbate(rp, { carcaca: '' }).ok, false, 'sem peso de carcaça, sem resultado');
+igual(C.resultadoAbate(rp, { carcaca: '1.703,16', arroba: '320', bonif: '-200' }).bonif, -200, 'desconto entra como bonificação negativa');
+igual([C.unidadeCarcaca(1703.16, 3154), C.unidadeCarcaca(113.54, 3154), C.unidadeCarcaca(22.7, 3154), C.unidadeCarcaca(NaN, 3154)], ['kg', 'arr', '', ''],
+  'peso de carcaça total: kg ou @ pelo valor');
+
 console.log(falhas ? `${falhas} de ${n} testes FALHARAM` : `OK: ${n} testes das contas passaram`);
 process.exit(falhas ? 1 : 0);
