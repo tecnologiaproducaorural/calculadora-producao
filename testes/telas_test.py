@@ -297,7 +297,6 @@ try:
         ok(page.get_attribute('[data-un="lr-touroUn"] button[data-v="arr"]', 'aria-pressed') == 'true', 'referência 386 do touro vira por @ ao sair do campo')
         page.fill('#lr-garrote', '')
         page.fill('#lr-touro', '')
-
         # ---------------- VALOR DO ANIMAL no lugar da arroba do dia (Compra e Venda comparam por cabeça) ----------------
         page.click('#aba-compra')
         ok(page.is_hidden('#d-l-ref'), 'referências só no leilão')
@@ -328,15 +327,24 @@ try:
         page.fill('#pz-tecnico', 'Rogers')
         page.fill('#pz-destino', 'Frigorífico')
         page.fill('#pz-balanca', 'Balança do curral')
+        ok(texto(page, '#pz-lote-rot') == 'Lote' and page.get_attribute('#pz-sep [data-sep="lote"]', 'aria-pressed') == 'true', 'pesagem nova: separada por lote')
         page.fill('#pz-lote', '1')
+        page.fill('#pz-raca', 'Nelore')
         for w in ['450', '800', '710']:
             page.fill('#pz-peso', w)
             page.press('#pz-peso', 'Enter')
         ok('3 cab.' in texto(page, '#pz-cont') and 'Lote 1' in texto(page, '#pz-cont'), 'contador do lote 1', texto(page, '#pz-cont'))
+        ok('lote 1 · Nelore · 710,0 kg' in texto(page, '#pz-msg'), 'confirmação com lote e raça', texto(page, '#pz-msg'))
+        ok(page.input_value('#pz-lote') == '1' and page.input_value('#pz-raca') == 'Nelore', 'lote e raça continuam preenchidos para o próximo animal')
+        ok(page.locator('#pz-racas option[value="Tabapuã"]').count() == 1, 'sugestões de raça')
         page.fill('#pz-lote', '2')
+        page.fill('#pz-raca', 'Angus')
         page.fill('#pz-brinco', '1234')
+        page.press('#pz-brinco', 'Enter')
+        ok(page.evaluate("document.activeElement.id") == 'pz-peso', 'Enter no brinco vai para o peso')
         page.fill('#pz-peso', '543')
         page.press('#pz-peso', 'Enter')
+        page.fill('#pz-raca', ' nelore ')
         page.fill('#pz-brinco', '1234')
         page.fill('#pz-peso', '651')
         page.press('#pz-peso', 'Enter')
@@ -359,8 +367,16 @@ try:
         ok('R$ 33.642,67' in r, 'pesagem: valor total com arroba de R$ 320', r)
         ok(re.search(r'Lote 1 · 3 cab\.\s*total 1\.960,0 kg · R\$ 20\.906,67\s*653,3 kg\s*média · 21,78 @', r) is not None, 'pesagem: linha do lote 1', r)
         ok(re.search(r'Lote 2 · 2 cab\.\s*total 1\.194,0 kg · R\$ 12\.736,00\s*597,0 kg\s*média · 19,90 @', r) is not None, 'pesagem: linha do lote 2', r)
+        ok(texto(page, 'button.animal[data-n="4"] .d') == 'lote 2 · Angus · brinco 1234', 'lista mostra lote, raça e brinco', texto(page, 'button.animal[data-n="4"] .d'))
+        busca = "q => { const b = document.getElementById('pz-busca'); b.value = q; b.dispatchEvent(new Event('input', {bubbles: true})); }"
+        page.evaluate(busca, 'angus')
+        ok(page.locator('#pz-lista button.animal').count() == 1 and page.locator('#pz-lista button.animal[data-n="4"]').count() == 1, 'busca pela raça')
+        page.evaluate(busca, 'NELORE')
+        ok(page.locator('#pz-lista button.animal').count() == 4, 'busca pela raça sem diferença de maiúscula', str(page.locator('#pz-lista button.animal').count()))
+        page.evaluate(busca, '')
         # corrigir um animal na lista
         page.click('button.animal[data-n="2"]')
+        ok(page.input_value('#ed-raca') == 'Nelore' and texto(page, 'label[for="ed-lote"]') == 'Lote', 'corrigir: mostra a raça')
         page.fill('#ed-peso', '801')
         page.click('#ed-salvar')
         ok('3.155,0 kg' in texto(page, '#pz-resumo'), 'corrigir peso na lista')
@@ -379,8 +395,11 @@ try:
         t = subprocess.run(['pdftotext', '-layout', pdf, '-'], capture_output=True, text=True).stdout
         for trecho in ['EMBARQUE DE GADO - PESAGEM INDIVIDUAL', 'Palmeiras Agropastoril', 'Rogers', 'Frigorífico', 'RESUMO GERAL',
                        'POR LOTE', 'PESAGEM INDIVIDUAL', '3.154,0', '105,13', '630,8', '21,03', 'R$ 33.642,67', 'R$ 10,67',
-                       'Total: 5 cab.', 'Pesado e revisado por Rogers.', 'Página 1 de 1', 'Produção Consultoria Rural']:
+                       'Total: 5 cab.', 'Pesado e revisado por Rogers.', 'Página 1 de 1', 'Produção Consultoria Rural',
+                       'POR RAÇA', 'Angus, Nelore', '2.611,0', '652,8']:
             ok(trecho in t, 'PDF tem: ' + trecho)
+        ok(re.search(r'Nº\s+Lote\s+Raça\s+Brinco / ID', t) is not None and re.search(r'\b4\s+2\s+Angus\s+1234\s+543,0', t) is not None, 'PDF: coluna da raça na pesagem individual')
+        ok('Sem raça' not in t and 'POR BAIA' not in t, 'PDF: todas com raça, separado por lote')
         ok('motorista' not in t and 'Conferido' not in t and 'Técnico responsável' not in t, 'PDF sem linhas de assinatura')
         ok(not page.is_hidden('#pz-hist-card') and 'Palmeiras Agropastoril' in texto(page, '#pz-hist'), 'histórico')
         # envio para o Drive da Produção
@@ -392,6 +411,9 @@ try:
             ok(c['chave'] == 'producao-pesagem-2026' and c['fazenda'] == 'Palmeiras Agropastoril' and c['tecnico'] == 'Rogers', 'dados da pesagem no envio')
             ok(c['resumo']['cab'] == 5 and c['resumo']['kgTot'] == 3154 and len(c['animais']) == 5 and c['rend'] == 50, 'resumo e animais no envio', json.dumps(c['resumo']))
             ok(c['nome'].startswith('Pesagem_Embarque_Palmeiras_Agropastoril_'), 'nome do PDF no envio')
+            ok(c['separar'] == 'Lote' and [a['raca'] for a in c['animais']] == ['Nelore', 'Nelore', 'Nelore', 'Angus', 'Nelore'], 'raça de cada animal no envio (escrita "nelore" vira "Nelore")',
+               json.dumps([a.get('raca') for a in c['animais']]))
+            ok(c['resumo']['racas'].startswith('Nelore: 4 cab., média 652,8 kg') and 'Angus: 1 cab.' in c['resumo']['racas'], 'resumo das raças no envio', c['resumo']['racas'])
             ok((RECEBIDOS[0]['tipo'] or '').startswith('text/plain'), 'envio simples, sem consulta prévia', str(RECEBIDOS[0]['tipo']))
         ok(not CONSULTAS_PREVIAS, 'o navegador não fez consulta prévia (o Google não aceita)')
         ok(esperar(lambda: 'enviada para a Produção' in texto(page, '#pz-hist'), 5), 'histórico mostra enviada', texto(page, '#pz-hist'))
@@ -475,6 +497,17 @@ try:
         page.wait_for_load_state('networkidle')
         page.click('#aba-pesagem')
         ok('Cabeças pesadas\n150' in texto(page, '#pz-resumo'), 'pesagem grande: 150 cabeças')
+        # confinamento: a mesma pesagem separada por baia (pesagem antiga, sem raça nem separação gravadas)
+        ok(texto(page, '#pz-lote-rot') == 'Lote' and page.get_attribute('#pz-sep [data-sep="lote"]', 'aria-pressed') == 'true', 'pesagem antiga abre separada por lote')
+        page.evaluate("document.getElementById('d-pz-dados').open = true")
+        page.click('#pz-sep [data-sep="baia"]')
+        ok(texto(page, '#pz-lote-rot') == 'Baia' and 'Baia 3' in texto(page, '#pz-cont'), 'confinamento: o campo vira Baia', texto(page, '#pz-cont'))
+        r150 = texto(page, '#pz-resumo')
+        ok('Por baia' in r150 and 'Baia 1 · 50 cab.' in r150 and 'Lote' not in r150, 'confinamento: resumo por baia', r150)
+        ok('baia 1' in texto(page, '#pz-lista') and texto(page, '#pz-dados-resumo').startswith('Confinamento · '), 'confinamento: lista e dados mostram baia', texto(page, '#pz-dados-resumo'))
+        ok(page.evaluate("JSON.parse(localStorage.getItem('calcProducao.pesagem.v1')).separar") == 'baia', 'confinamento: escolha gravada na pesagem')
+        page.evaluate('window.scrollTo(0,0)')
+        page.screenshot(path=os.path.join(SAIDA, 'pesagem-baia.png'))
         page.click('#pz-finalizar')
         page.wait_for_selector('#pz-pdf:not([hidden])', timeout=30000)
         with page.expect_download() as d:
@@ -488,6 +521,8 @@ try:
         soma = sum(380 + (i * 37) % 200 for i in range(150))
         ok(f'{soma:,.1f}'.replace(',', 'X').replace('.', ',').replace('X', '.') in t2, 'PDF grande: peso total certo', str(soma))
         ok('Pesado e revisado por Técnico Teste.' in t2 and 'motorista' not in t2 and 'Conferido' not in t2, 'PDF grande: responsável no fim, sem assinatura do motorista')
+        ok('POR BAIA' in t2 and 'POR LOTE' not in t2 and re.search(r'Nº\s+Baia\s+Brinco / ID', t2) is not None, 'PDF do confinamento: por baia')
+        ok('Raça' not in t2, 'PDF sem raça: sem coluna de raça')
         # lista: só os últimos 30; busca acha qualquer um para corrigir
         ok(page.locator('#pz-lista button.animal').count() == 30, 'lista mostra só os últimos 30', str(page.locator('#pz-lista button.animal').count()))
         ok('Mostrar todos os 150 animais' in texto(page, '#pz-mostrar'), 'botão mostrar todos')
@@ -506,6 +541,13 @@ try:
         page.fill('#pz-busca', 'xyz')
         ok('Nenhum animal com "xyz"' in texto(page, '#pz-lista'), 'busca sem resultado')
         page.fill('#pz-busca', '')
+        page.click('#pz-nova')
+        page.click('#pz-nova')
+        ok(texto(page, '#pz-lote-rot') == 'Baia' and page.evaluate("document.getElementById('d-pz-dados').open") and 'Total\n0 cab.' in texto(page, '#pz-cont'),
+           'nova pesagem continua por baia, com os dados abertos', texto(page, '#pz-cont'))
+        page.evaluate("document.getElementById('d-pz-dados').open = true")
+        page.click('#pz-sep [data-sep="lote"]')
+        ok(texto(page, '#pz-lote-rot') == 'Lote', 'volta para lote')
 
         # pesagem de 1.000 animais: adicionar continua rápido
         page.evaluate("""() => {
@@ -576,6 +618,10 @@ try:
         for aba in ['compra', 'venda', 'leilao', 'pesagem']:
             page.click('#aba-' + aba)
             ok(page.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), 'sem rolagem para o lado em 360px: ' + aba)
+        page.evaluate("document.getElementById('d-pz-dados').open = true")
+        ok(page.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), 'sem rolagem para o lado em 360px: dados da pesagem')
+        page.evaluate('window.scrollTo(0,0)')
+        page.screenshot(path=os.path.join(SAIDA, 'pesagem-360.png'), full_page=True)
         page.click('#aba-leilao')
         page.screenshot(path=os.path.join(SAIDA, 'leilao-360.png'), full_page=True)
         page.click('#aba-compra')
