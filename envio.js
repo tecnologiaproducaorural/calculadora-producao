@@ -65,7 +65,7 @@
   function enviarUm(id) {
     var p = A.Pesagem && A.Pesagem.acharHist(id);
     if (!p) { delete fila[id]; salvar(); return Promise.resolve(false); } // apagada do histórico: nada a enviar
-    var r = A.Pesagem.resumo(p), g = Contas.nomeGrupo(p.separar), nomePdf = '', v = (fila[id] || {}).v;
+    var r = A.Pesagem.resumo(p), g = Contas.nomeGrupo(p.separar), ab = Contas.resultadoAbate(r, p.abate), nomePdf = '', v = (fila[id] || {}).v;
     // se a pesagem for finalizada de novo durante o envio, esta resposta é da versão velha: não mexe na fila
     function mudou() { return (fila[id] || {}).v !== v; }
     return A.PDF.gerar(p, r).then(function (pdf) {
@@ -85,6 +85,10 @@
         },
         animais: p.animais.map(function (a) { return { n: a.n, lote: a.lote, raca: a.raca || '', brinco: a.brinco, peso: a.peso, obs: a.obs }; })
       };
+      if (ab.ok) { // resultado do abate, quando já lançado
+        corpo.abate = { cab: ab.cab, carcacaKg: arred(ab.carcKg, 1), arrobas: arred(ab.arr, 2), rendimento: arred(ab.rend, 2),
+          arroba: isFinite(ab.arroba) ? ab.arroba : '', bonificacao: ab.bonif || '', valorTotal: arred(ab.total, 2) };
+      }
       // Sem cabeçalho próprio: assim o navegador manda direto, sem consulta prévia (o Google não aceita a consulta)
       return fetch(C.envioUrl, { method: 'POST', body: JSON.stringify(corpo), redirect: 'follow', cache: 'no-store' });
     }).then(function (resp) {

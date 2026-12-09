@@ -1,6 +1,7 @@
 /* PDFs da pesagem e do leilão, feitos no próprio celular (funciona sem internet) com a biblioteca jsPDF.
    Logo: só a da Produção. Pesagem: mesmo conteúdo da planilha "Pesagem_Embarque" (dados, resumo geral, por lote ou por
    baia, por raça quando há mais de uma, e pesagem individual) e, no fim, "Pesado e revisado por <técnico>.".
+   Com o resultado do abate lançado, entra também o quadro "RESULTADO DO ABATE" (rendimento real e valor da venda).
    Leilão: lotes arrematados ou vendidos, com total. */
 (function () {
   'use strict';
@@ -110,6 +111,29 @@
         startY: y, body: geral,
         columnStyles: { 0: { fillColor: CREME, fontStyle: 'bold', cellWidth: 46 }, 1: { halign: 'right' }, 2: { fillColor: CREME, fontStyle: 'bold', cellWidth: 52 }, 3: { halign: 'right' } }
       })) + 6;
+
+      // resultado do abate (lançado depois, com o romaneio do frigorífico)
+      var ab = Contas.resultadoAbate(r, p.abate);
+      if (ab.ok) {
+        y = titulo('RESULTADO DO ABATE', y);
+        var linhasAb = [
+          ['Cabeças abatidas', String(ab.cab), 'Peso de carcaça (kg)', nf(ab.carcKg, 1)],
+          ['Rendimento de carcaça', nf(ab.rend, 2) + '%', 'Peso de carcaça (@)', nf(ab.arr)],
+          ['Rendimento na pesagem', isFinite(ab.rendPesagem) ? nf(ab.rendPesagem, 1) + '%' : '-', 'Média por cabeça (@)', nf(ab.arrCab)]
+        ];
+        if (isFinite(ab.total)) {
+          linhasAb.push(['Valor da @ vendida (R$/@)', brl(ab.arroba), 'Venda (R$)', brl(ab.bruto)]);
+          linhasAb.push(['Bonificação (R$)', ab.bonif ? brl(ab.bonif) : '-', 'Valor total (R$)', brl(ab.total)]);
+          linhasAb.push(['Valor por cabeça (R$)', brl(ab.porCab), 'Valor por kg vivo (R$)', brl(ab.porKgVivo)]);
+        }
+        y = tabela(doc, Object.assign({}, base, {
+          startY: y, body: linhasAb,
+          columnStyles: { 0: { fillColor: CREME, fontStyle: 'bold', cellWidth: 46 }, 1: { halign: 'right' }, 2: { fillColor: CREME, fontStyle: 'bold', cellWidth: 52 }, 3: { halign: 'right' } }
+        })) + 4;
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor.apply(doc, CINZA);
+        doc.text('Rendimento de carcaça = peso de carcaça ÷ peso vivo pesado na fazenda.', M, y + 1);
+        y += 7;
+      }
 
       // por lote (a pasto) ou por baia (confinamento); por raça quando há mais de uma
       var g = Contas.nomeGrupo(p.separar), comRaca = r.temRaca;

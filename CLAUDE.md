@@ -64,6 +64,15 @@ Se algo falhar, corrigir antes de publicar. Conta nova: teste novo em `testes/co
   BAIA") e no envio. Raça (`animal.raca`): texto livre com sugestões, continua preenchida como o lote; "nelore" e
   "Nelore" contam juntas (`Contas.chaveRaca`). O PDF mostra a coluna Raça só quando alguma foi escrita, e a tabela
   "POR RAÇA" quando há mais de uma (pedido do Gustavo, 08/12/2026). Pesagens antigas abrem por lote e sem raça.
+- Botões de raça (`#pz-botoes-raca`): Nelore, Angus, Cruzado e as já usadas na pesagem (ordem fixa, até 8). Um toque troca
+  a raça do próximo animal; o `mousedown` com preventDefault mantém o cursor (e o teclado) no peso. Pedido do Gustavo,
+  09/12/2026, depois de pesar 300 cabeças de cruzado e angus digitando a raça. O resumo da tela também mostra "Por raça".
+- Resultado do abate (`Contas.resultadoAbate`, pedido do Gustavo, 09/12/2026): lançado na pesagem finalizada, em "Pesagens
+  finalizadas" > "Lançar resultado do abate". Campos (ficam em `p.abate`, como digitados): peso de carcaça TOTAL do lote
+  (kg ou @, reconhecido pelo valor com `Contas.unidadeCarcaca`), valor da @ vendida, bonificação em R$ (total do lote) e
+  cabeças abatidas (vazio = as pesadas). Rendimento = carcaça ÷ peso vivo pesado na fazenda (média × abatidas, quando são
+  menos). Valor = @ de carcaça × valor da @ + bonificação. "Atualizar PDF e enviar" refaz o PDF (quadro "RESULTADO DO
+  ABATE") e reenvia a mesma pesagem ao Drive, sem mexer na hora de fim; fechar sem enviar deixa o aviso "falta atualizar o PDF".
 - Pesagem grande (até 1.000 animais): a lista mostra os últimos 30, com busca (nº, brinco, raça, lote ou observação) e
   "Mostrar todos". Histórico: no máximo 60 pesagens e 1,5 milhão de caracteres; para abrir espaço sai a mais antiga
   JÁ ENVIADA. Pesagem não enviada nunca sai sozinha do histórico.
