@@ -213,6 +213,10 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:8px 16px 24px
 .editar.abate{margin-top:0}
 .editar.abate h3.sub{margin-top:0}
 .editar.abate .linhas{margin-top:10px}
+.kg-card label{font:700 16px var(--titulo)}
+.agio-res{margin-top:14px}
+.agio-res:empty{display:none}
+.agio-res .ver{margin-bottom:6px}
 @media (max-width:360px){.grade.tres,.grade.dupla{grid-template-columns:1fr 1fr}.grade.dupla .campo input{font-size:17px}.refs{grid-template-columns:60px 1fr auto}.seg.cats button{font-size:13px}}
 @media (max-width:360px){.grade{grid-template-columns:1fr}.btn.add{min-width:96px}.ver .t{font-size:20px}}
 @media print{.abas,.acoes,.barra,.toast,.faixa,.instalar{display:none!important}}
@@ -252,7 +256,14 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:8px 16px 24px
 
   <!-- ===================== COMPRA ===================== -->
   <section id="painel-compra" class="painel" role="tabpanel" aria-labelledby="aba-compra">
-    <div class="card">
+    <div class="card kg-card">
+      <label for="c-kg">Preço do kg vivo</label>
+      <div class="campo grande"><span class="pre">R$</span><input id="c-kg" inputmode="decimal" autocomplete="off" placeholder="0,00"><span class="suf">por kg</span></div>
+      <div class="agio-res" id="agio-compra" aria-live="polite"></div>
+    </div>
+    <div class="acoes"><button type="button" class="btn" data-compartilhar="compra">Compartilhar</button><button type="button" class="btn sec" data-limpar="compra">Limpar</button></div>
+    <details class="card dados extra" id="d-c-calc">
+      <summary>Por cabeça e no lote <small>peso, frete e prazo</small></summary>
       <div class="grade">
         <div class="f"><label for="c-qtd">Cabeças</label><div class="campo"><input id="c-qtd" inputmode="numeric" autocomplete="off" placeholder="1"></div></div>
         <div class="f"><label for="c-rend">Rendimento</label><div class="campo"><input id="c-rend" inputmode="decimal" autocomplete="off" placeholder="50"><span class="suf">%</span></div></div>
@@ -277,9 +288,8 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:8px 16px 24px
         </div>
         <p class="dica">Com prazo e juros, o preço é trazido para à vista antes de comparar com a arroba do dia.</p>
       </details>
-    </div>
-    <div class="card resultado" id="res-compra" aria-live="polite"></div>
-    <div class="acoes"><button type="button" class="btn" data-compartilhar="compra">Compartilhar</button><button type="button" class="btn sec" data-limpar="compra">Limpar</button></div>
+      <div class="res-extra" id="res-compra" aria-live="polite"></div>
+    </details>
     <details class="card dados extra" id="d-proj">
       <summary>Vale a pena engordar?</summary>
       <div class="f">
@@ -312,7 +322,14 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:8px 16px 24px
 
   <!-- ===================== VENDA ===================== -->
   <section id="painel-venda" class="painel" role="tabpanel" aria-labelledby="aba-venda" hidden>
-    <div class="card">
+    <div class="card kg-card">
+      <label for="v-kg">Preço do kg vivo</label>
+      <div class="campo grande"><span class="pre">R$</span><input id="v-kg" inputmode="decimal" autocomplete="off" placeholder="0,00"><span class="suf">por kg</span></div>
+      <div class="agio-res" id="agio-venda" aria-live="polite"></div>
+    </div>
+    <div class="acoes"><button type="button" class="btn" data-compartilhar="venda">Compartilhar</button><button type="button" class="btn sec" data-limpar="venda">Limpar</button></div>
+    <details class="card dados extra" id="d-v-calc">
+      <summary>Por cabeça e no lote <small>peso, descontos, frete e prazo</small></summary>
       <div class="grade">
         <div class="f"><label for="v-qtd">Cabeças</label><div class="campo"><input id="v-qtd" inputmode="numeric" autocomplete="off" placeholder="1"></div></div>
         <div class="f"><label for="v-rend">Rendimento</label><div class="campo"><input id="v-rend" inputmode="decimal" autocomplete="off" placeholder="52"><span class="suf">%</span></div></div>
@@ -338,9 +355,8 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:8px 16px 24px
         </div>
         <p class="dica">Descontos: Funrural, Senar etc. Confira os percentuais com o contador. Com prazo e juros, o valor é trazido para à vista antes de comparar.</p>
       </details>
-    </div>
-    <div class="card resultado" id="res-venda" aria-live="polite"></div>
-    <div class="acoes"><button type="button" class="btn" data-compartilhar="venda">Compartilhar</button><button type="button" class="btn sec" data-limpar="venda">Limpar</button></div>
+      <div class="res-extra" id="res-venda" aria-live="polite"></div>
+    </details>
     <details class="card dados extra" id="d-v-custo">
       <summary>Quanto custou esse gado?</summary>
       <div class="grade">
@@ -484,7 +500,7 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:8px 16px 24px
       <li><b>Rendimento de carcaça:</b> na reposição se usa 50% (peso ÷ 30); boi gordo costuma ficar entre 52% e 55%; vaca, um pouco menos.</li>
       <li><b>Valor pela arroba do dia</b> = arrobas por cabeça × arroba do dia.</li>
       <li><b>Ágio</b> = preço por @ ÷ arroba do dia − 1. Positivo: acima da arroba do dia. Negativo (deságio): abaixo.</li>
-      <li><b>Preço por kg:</b> preço por @ = preço do kg × 30 (rendimento de 50%, como na reposição; com outro rendimento, preço do kg × 15 ÷ rendimento). Na Compra e na Venda, o preço do kg e a arroba do dia já dão o ágio, sem o peso.</li>
+      <li><b>Ágio pelo kg vivo:</b> na Compra e na Venda bastam o preço do kg vivo e a arroba do dia. @ = preço do kg × 30 (rendimento de 50%, como na reposição); ágio = @ ÷ arroba do dia. Ex.: R$ 14,00 × 30 = R$ 420,00; R$ 420,00 ÷ R$ 320,00 = 1,3125, ou seja, ágio de 31,25%. Peso, cabeças, frete e prazo ficam no quadro "Por cabeça e no lote" (opcional).</li>
       <li><b>Compra:</b> pagar acima da arroba do dia é perder; abaixo, ganhar. <b>Venda:</b> o contrário.</li>
       <li><b>Valor do animal:</b> no lugar da arroba do dia dá para digitar o valor de mercado do animal, por cabeça (de R$ 1.000 para cima o app entende que é por cabeça). A Compra e a Venda passam a comparar com ele: ágio = preço ÷ valor do animal − 1.</li>
       <li><b>Unidade do preço:</b> o app reconhece pelo valor digitado: abaixo de R$ 100 é por kg vivo, de R$ 100 a R$ 999 é por @ e de R$ 1.000 para cima é por cabeça. Se você tocar na unidade, vale a sua escolha.</li>

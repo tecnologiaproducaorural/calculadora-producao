@@ -61,6 +61,29 @@
     return h;
   }
 
+  /* Ágio pelo kg vivo (Geraldo e Gustavo, 09/12/2026): só o preço do kg vivo e a arroba do dia; o app faz o resto.
+     @ = preço do kg × 30 (rendimento de 50%, como na reposição), sem depender do rendimento do quadro opcional;
+     ágio = @ ÷ arroba do dia (1,3125 = 31,25% de ágio). Igual na compra e na venda. */
+  var agioTxt = { compra: null, venda: null };
+  function mostrarAgioKg(lado) {
+    var compra = lado === 'compra', el = $('agio-' + lado), kg = A.num(compra ? 'c-kg' : 'v-kg'), b = A.base();
+    agioTxt[lado] = null;
+    if (!(kg > 0)) { el.innerHTML = ''; return; }
+    if (b.un === 'cab' || !(b.valor > 0)) {
+      el.innerHTML = '<p class="nota">' + (b.un === 'cab' ? 'No alto está o valor do animal (por cabeça). Para o ágio, digite lá a arroba do dia (R$ por @).'
+        : 'Preencha a arroba do dia, no alto, para ver o ágio.') + '</p>';
+      return;
+    }
+    var g = Contas.agioPreco({ A: b.valor, preco: kg, precoUn: 'kg', rend: 50 }), pct = g.agio, nome = compra ? '@ de compra' : '@ de venda';
+    var titulo = Math.abs(pct) < 0.005 ? 'Sem ágio' : (pct > 0 ? 'Ágio de ' : 'Deságio de ') + nf(Math.abs(pct)) + '%';
+    var conta = brl(g.precoArr) + ' ÷ ' + brl(b.valor) + ' = ' + A.nfx(g.precoArr / b.valor, 4);
+    var avisos = kg >= 60 || kg < 3 ? ['R$ ' + nf(kg) + ' por kg vivo está fora do comum. Confira: aqui vai o preço do kg vivo (ex.: 14,00).'] : [];
+    el.innerHTML = A.ver('empate', 'Ágio sobre a arroba do dia', titulo, conta) + '<div class="linhas">' +
+      lin(nome, duas(brl(g.precoArr), brl(kg) + ' por kg × 30')) + lin('Arroba do dia', brl(b.valor)) + '</div>' + A.avisos(avisos);
+    agioTxt[lado] = semEspacoDuro(['Calculadora Produção · ' + (compra ? 'Compra' : 'Venda'), 'Preço do kg vivo: ' + brl(kg),
+      nome + ': ' + brl(kg) + ' × 30 = ' + brl(g.precoArr), 'Arroba do dia: ' + brl(b.valor), 'Ágio: ' + conta + ' (' + titulo.toLowerCase() + ')'].join('\n'));
+  }
+
   /* ================= COMPRA ================= */
   function mostrarCompra() {
     var e = lerCompra(), r = Contas.compra(e), el = $('res-compra');
@@ -231,13 +254,23 @@
   }
 
   /* ================= barra fixa embaixo (resultado sempre à vista enquanto digita) ================= */
+  // só enquanto se digita nos quadros opcionais (por cabeça, projeção, lucro) e o resultado deles está fora da tela;
+  // o ágio pelo kg vivo já fica logo embaixo do campo
+  var CAIXAS = { compra: ['d-c-calc', 'd-proj'], venda: ['d-v-calc', 'd-v-custo'] };
+  function digitandoNasCaixas(aba) {
+    var a = document.activeElement;
+    return !!(CAIXAS[aba] && a && CAIXAS[aba].some(function (id) { var d = $(id); return d && d.open && d.contains(a); }));
+  }
   function atualizarBarra() {
     var aba = A.est.aba, u = ultimo[aba], b = $('barra');
-    if (aba === 'pesagem' || !u || resVisivel[aba]) { b.hidden = true; return; }
+    if (!u || resVisivel[aba] || !digitandoNasCaixas(aba)) { b.hidden = true; return; }
     b.hidden = false; b.className = 'barra ' + u.tipo;
     $('barra-t').textContent = u.curto; $('barra-s').textContent = u.curto2 || '';
   }
   function calcular() {
+    ['compra', 'venda'].forEach(function (lado) {
+      try { mostrarAgioKg(lado); } catch (err) { $('agio-' + lado).innerHTML = '<div class="aviso">Erro na conta do ágio: ' + A.esc(err.message) + '</div>'; console.error(err); }
+    });
     try { mostrarCompra(); } catch (err) { $('res-compra').innerHTML = '<div class="aviso">Erro na conta da compra: ' + A.esc(err.message) + '</div>'; console.error(err); }
     try { mostrarVenda(); } catch (err) { $('res-venda').innerHTML = '<div class="aviso">Erro na conta da venda: ' + A.esc(err.message) + '</div>'; console.error(err); }
     atualizarBarra();
@@ -252,11 +285,17 @@
       io.observe($('res-compra')); io.observe($('res-venda'));
     }
     $('barra').addEventListener('click', function () { var r = $('res-' + A.est.aba); if (r) r.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    ['d-c-calc', 'd-v-calc'].forEach(function (id) { $(id).addEventListener('toggle', atualizarBarra); });
+    document.addEventListener('focusin', atualizarBarra);
+    document.addEventListener('focusout', function () { setTimeout(atualizarBarra, 0); });
+    // compartilha o ágio pelo kg vivo e, com o quadro "Por cabeça e no lote" aberto, a conta dele
     document.querySelectorAll('[data-compartilhar]').forEach(function (b) {
       b.addEventListener('click', function () {
-        var u = ultimo[b.getAttribute('data-compartilhar')];
-        if (!u) { A.toast('Preencha os campos para ter um resultado.'); return; }
-        A.compartilharTexto(u.texto);
+        var lado = b.getAttribute('data-compartilhar'), u = ultimo[lado], ag = agioTxt[lado], det = $(lado === 'compra' ? 'd-c-calc' : 'd-v-calc'), partes = [];
+        if (ag) partes.push(ag);
+        if (u && det.open) partes.push(ag ? u.texto.split('\n').slice(1).join('\n') : u.texto);
+        if (!partes.length) { A.toast('Digite o preço do kg vivo para ter um resultado.'); return; }
+        A.compartilharTexto(partes.join('\n\n'));
       });
     });
     document.querySelectorAll('[data-limpar]').forEach(function (b) {
