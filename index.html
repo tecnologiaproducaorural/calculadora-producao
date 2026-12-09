@@ -22,6 +22,7 @@
   --bg:#F6F3EC;--card:#FFFDF8;--tx:#1F2A12;--mut:#5C6350;--borda:#E4E3DC;--cinza:#C7CBC1;
   --verde:#5A7224;--verde2:#83B929;--lar:#C9731C;--lar-tx:#9A5512;--perde:#A3472B;
   --ganha-bg:#EDF3DD;--ganha-tx:#3E5317;--perde-bg:#F8E8E1;--perde-tx:#8A3A20;--neutro-bg:#EFEDE6;
+  --atencao-bg:#FBF0C9;--atencao-tx:#6B4F00;
   --titulo:'Space Grotesk',Inter,system-ui,sans-serif;
 }
 *{box-sizing:border-box}
@@ -76,6 +77,7 @@ details.opc.destaque>summary{color:var(--verde)}
 .ver.ganha{background:var(--ganha-bg);color:var(--ganha-tx)}
 .ver.perde{background:var(--perde-bg);color:var(--perde-tx)}
 .ver.empate{background:var(--neutro-bg);color:var(--tx)}
+.ver.atencao{background:var(--atencao-bg);color:var(--atencao-tx)}
 .linhas{margin:0}
 .lin{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:8px 0;border-bottom:1px dashed var(--borda);font-size:15px}
 .lin:last-child{border-bottom:0}
@@ -172,6 +174,7 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:8px 16px 24px
 .seg.cats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;background:none;padding:0;margin:0 0 14px}
 .seg.cats button{background:var(--neutro-bg);min-height:44px;font-size:14px;border-radius:10px}
 .seg.cats button[aria-pressed=true]{background:var(--verde);color:#fff;box-shadow:none}
+.seg.cats.tres{grid-template-columns:repeat(3,1fr)}
 #pz-lista-dica{margin:-4px 0 8px}
 .dados.extra>summary{color:var(--verde)}
 .dados>summary+.f,.dados>summary+.grade,.dados>summary+.dica{margin-top:0}
@@ -209,6 +212,7 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:8px 16px 24px
 .kg-card>label{font:700 16px var(--titulo)}
 .kg-card .seg{margin:0}
 .kg-card .seg button{min-height:44px}
+.campo .sinal{flex:none;border:0;border-radius:8px;background:var(--neutro-bg);color:var(--tx);font-weight:700;font-size:17px;min-width:36px;min-height:36px;padding:0 6px;margin-left:2px}
 .agio-res{margin-top:14px}
 .agio-res:empty{display:none}
 .agio-res .ver{margin-bottom:6px}
@@ -253,11 +257,13 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:8px 16px 24px
     <div class="card kg-card">
       <label for="ag-kg">Preço do kg vivo</label>
       <div class="campo grande"><span class="pre">R$</span><input id="ag-kg" inputmode="decimal" autocomplete="off" placeholder="0,00"><span class="suf">por kg</span></div>
+      <div class="f"><label id="ag-cat-rot">Categoria</label><div class="seg cats tres" role="group" aria-labelledby="ag-cat-rot" data-un="ag-cat"><button type="button" data-v="bezerro">Bezerro</button><button type="button" data-v="garrote">Garrote</button><button type="button" data-v="boi">Boi magro</button><button type="button" data-v="bezerra">Bezerra</button><button type="button" data-v="novilha">Novilha</button><button type="button" data-v="vaca">Vaca magra</button></div></div>
+      <div class="f"><label id="ag-papel-rot">Você está</label><div class="seg" role="group" aria-labelledby="ag-papel-rot" data-un="ag-papel"><button type="button" data-v="compra">Comprando</button><button type="button" data-v="venda">Vendendo</button></div></div>
       <div class="grade">
-        <div class="f"><label for="ag-ref">Ágio de referência</label><div class="campo"><input id="ag-ref" inputmode="decimal" autocomplete="off" placeholder="Ex.: 40"><span class="suf">%</span></div></div>
-        <div class="f"><label id="ag-papel-rot">Você está</label><div class="seg" role="group" aria-labelledby="ag-papel-rot" data-un="ag-papel"><button type="button" data-v="compra">Comprando</button><button type="button" data-v="venda">Vendendo</button></div></div>
+        <div class="f"><label for="ag-peso">Peso médio</label><div class="campo"><input id="ag-peso" inputmode="decimal" autocomplete="off" placeholder="Opcional"><span class="suf">kg</span></div></div>
+        <div class="f"><label for="ag-ref">Ágio de referência</label><div class="campo"><input id="ag-ref" inputmode="decimal" autocomplete="off" placeholder="Ex.: 40"><span class="suf">%</span><button type="button" class="sinal" id="ag-ref-sinal" aria-label="Trocar o sinal (deságio)">±</button></div></div>
       </div>
-      <p class="dica">Referência: o ágio do mercado para a categoria e o peso (Scot, Imea, leilões da região). Fica salva.</p>
+      <p class="dica">Referência: o ágio do mercado para a categoria (Scot, Cepea, Imea, leilões da região). Fica salva para cada categoria. Deságio: toque em ±.</p>
       <div class="agio-res" id="agio-res" aria-live="polite"></div>
     </div>
     <div class="acoes"><button type="button" class="btn" id="ag-compartilhar">Compartilhar</button></div>
@@ -383,7 +389,8 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:8px 16px 24px
       <li><b>Rendimento de carcaça:</b> na reposição se usa 50% (peso ÷ 30); boi gordo costuma ficar entre 52% e 55%; vaca, um pouco menos.</li>
       <li><b>Ágio</b> = preço por @ ÷ arroba do dia − 1. Positivo: acima da arroba do dia. Negativo (deságio): abaixo.</li>
       <li><b>Ágio pelo kg vivo:</b> bastam o preço do kg vivo e a arroba do dia, na compra ou na venda. Valor da @ = preço do kg × 30 (rendimento de 50%, como na reposição); ágio = valor da @ ÷ arroba do dia. Ex.: R$ 14,00 × 30 = R$ 420,00; R$ 420,00 ÷ R$ 320,00 = 1,3125, ou seja, ágio de 31,25%.</li>
-      <li><b>Bom ou ruim:</b> com o ágio de referência (o do mercado para a categoria e o peso), o app compara. Comprando, ágio abaixo da referência é bom; vendendo, acima é bom. A referência também vira preço: ágio de 40% com a arroba a R$ 320,00 = R$ 448,00 por @ = R$ 14,93 por kg.</li>
+      <li><b>Semáforo:</b> pela referência do mercado, que fica salva para cada categoria (bezerro, garrote, boi magro, bezerra, novilha, vaca magra). Comprando: até a referência, verde; até 5 pontos acima, amarelo; mais que isso, vermelho. Vendendo, ao contrário: da referência para cima, verde; até 5 pontos abaixo, amarelo; mais que isso, vermelho. Faixas fixas não servem porque o ágio anda com o ciclo (o do bezerro passou de 40% em 2026). A referência também vira preço: ágio de 40% com a arroba a R$ 320,00 = R$ 448,00 por @ = R$ 14,93 por kg. Deságio (negativo): toque em ±.</li>
+      <li><b>Peso médio (opcional):</b> valor por cabeça = peso × preço do kg; ágio por cabeça = (valor da @ − arroba do dia) × peso ÷ 30. Ex.: 200 kg a R$ 14,00 = R$ 2.800,00 por cabeça; com a arroba a R$ 320,00, são R$ 666,67 de ágio por cabeça.</li>
       <li><b>Valor do animal:</b> no lugar da arroba do dia dá para digitar o valor do animal, por cabeça (de R$ 1.000 para cima o app entende que é por cabeça). O leilão compara com ele as categorias sem referência; o ágio e a pesagem usam a arroba do dia.</li>
       <li><b>Referências do leilão:</b> o app reconhece a unidade pelo valor digitado: abaixo de R$ 100 é por kg vivo, de R$ 100 a R$ 999 é por @ e de R$ 1.000 para cima é por cabeça. Se você tocar na unidade, vale a sua escolha.</li>
       <li><b>Leilão:</b> o lance cantado por cabeça, por kg (× peso) ou por @ (× arrobas, peso ÷ 30) é à vista. Por parcela, o app pergunta quantas parcelas são e o valor por cabeça é a parcela × o nº de parcelas. Compara com a referência da categoria (por @, cabeça ou kg); sem referência, com a arroba do dia (ou o valor do animal). O limite é o lance que empata com a referência.</li>
