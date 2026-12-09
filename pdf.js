@@ -217,24 +217,26 @@
     return preparar().then(function () {
       var doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape', compress: true });
       var W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 14, y = 12;
-      var compra = d.papel !== 'venda', dataTxt = A.dataBR(d.data), t = d.totais, c = d.cond || {};
+      var compra = d.papel !== 'venda', dataTxt = A.dataBR(d.data), t = d.totais;
       var titulo = compra ? 'LEILÃO - LOTES ARREMATADOS' : 'LEILÃO - LOTES VENDIDOS';
-      doc.setProperties({ title: titulo + ' - ' + (d.nome || '') + ' - ' + dataTxt, author: 'Produção Consultoria Rural', creator: 'Calculadora Produção ' + A.VERSAO });
+      doc.setProperties({ title: titulo + ' - ' + dataTxt, author: 'Produção Consultoria Rural', creator: 'Calculadora Produção ' + A.VERSAO });
       if (logo) doc.addImage(logo, 'PNG', M, y, 32, 32 * 96 / 178);
       doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor.apply(doc, ESCURO);
       doc.text(titulo, W - M, y + 7, { align: 'right' });
       doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor.apply(doc, CINZA);
-      doc.text(txt(d.nome || 'Leilão') + '  ·  ' + txt(dataTxt), W - M, y + 13, { align: 'right' });
+      doc.text('Data: ' + txt(dataTxt), W - M, y + 13, { align: 'right' });
       y += 22;
       doc.setDrawColor.apply(doc, VERDE); doc.setLineWidth(0.6); doc.line(M, y, W - M, y);
       y += 5;
-      var pag = c.pag === 'parc'
-        ? 'parcelado' + (c.nParc > 0 ? ' em ' + nf(c.nParc, 0) + ' parcelas' : '') + (c.juros > 0 ? ', 1ª em ' + nf(c.dia1 > 0 ? c.dia1 : 0, 0) + ' dias, a cada ' + nf(c.interv > 0 ? c.interv : 0, 0) + ' dias, juros de ' + A.nfx(c.juros) + '% ao mês (valores trazidos para à vista)' : '')
-        : 'à vista';
+      // como o lance vira valor por cabeça (a tela não tem mais comissão nem juros)
+      var temParc = d.lotes.some(function (l) { return l.lanceUn === 'parc'; });
       doc.setFontSize(9.5); doc.setTextColor.apply(doc, ESCURO);
-      var cond = 'Pagamento: ' + pag + '  ·  Comissão do leiloeiro: ' + (c.com > 0 ? A.nfx(c.com) + '%' : 'sem') + '  ·  Rendimento para a @: ' + (c.rend > 0 ? nf(c.rend, 1) + '%' : '-');
-      doc.text(doc.splitTextToSize(cond, W - 2 * M), M, y);
+      var nota = 'Lance por cabeça, kg ou @: à vista.' + (temParc ? '  ·  Lance por parcela: valor por cabeça = parcela × nº de parcelas.' : '') + '  ·  @ = peso ÷ 30 (rendimento de 50%).';
+      doc.text(doc.splitTextToSize(nota, W - 2 * M), M, y);
       y += 8;
+      // peso médio dos lotes que têm peso (ponderado pelas cabeças)
+      var pesoCab = 0, cabPeso = 0;
+      d.lotes.forEach(function (l) { if (l.peso > 0) { pesoCab += l.peso * l.qtd; cabPeso += l.qtd; } });
       var base = {
         theme: 'grid', margin: { left: M, right: M, top: 18, bottom: 16 },
         styles: { font: 'helvetica', fontSize: 8.6, cellPadding: 1.5, textColor: ESCURO, lineColor: LINHA, lineWidth: 0.2 },
@@ -244,9 +246,11 @@
       y = tabela(doc, Object.assign({}, base, {
         startY: y,
         body: [
-          ['Lotes', String(t.lotes), compra ? 'Total (custo final)' : 'Total (líquido)', brl(t.efetivo)],
+          ['Lotes', String(t.lotes), compra ? 'Total' : 'Total (líquido)', brl(t.efetivo)],
           ['Cabeças', nf(t.cab, 0), 'Média por cabeça', brl(t.efetivo / t.cab)],
-          ['Total dos lances', brl(t.nominal), 'Média por @', t.temArr && t.arr > 0 ? brl(t.efetivo / t.arr) : '-'],
+          // listas antigas com comissão ou juros: o total dos lances difere do total
+          Math.abs(t.nominal - t.efetivo) > 0.004 ? ['Total dos lances', brl(t.nominal), 'Média por @', t.temArr && t.arr > 0 ? brl(t.efetivo / t.arr) : '-']
+            : ['Peso médio', cabPeso > 0 ? nf(pesoCab / cabPeso, 0) + ' kg' : '-', 'Média por @', t.temArr && t.arr > 0 ? brl(t.efetivo / t.arr) : '-'],
           ['Pelas referências', brl(t.ref), 'Diferença para as referências', (dif >= 0 ? '+' : '-') + brl(Math.abs(dif)) + ' (' + nf((t.efetivo / t.ref - 1) * 100) + '%)']
         ],
         columnStyles: { 0: { fillColor: CREME, fontStyle: 'bold', cellWidth: 40 }, 1: { halign: 'right' }, 2: { fillColor: CREME, fontStyle: 'bold', cellWidth: 58 }, 3: { halign: 'right' } }
@@ -256,18 +260,18 @@
       var linhas = d.lotes.map(function (l) {
         return [txt(l.lote), d.nomesCat[l.cat] || l.cat, nf(l.qtd, 0), l.peso > 0 ? nf(l.peso, 0) : '-',
           brl(l.lance) + ' ' + (d.unidades[l.lanceUn] || '') + (l.lanceUn === 'parc' && l.n ? ' (' + l.n + 'x)' : ''),
-          brl(l.cabNominal), brl(l.efetivoCab), l.arr > 0 ? brl(l.efetivoCab / l.arr) : '-', brl(l.refCab) + (l.refFonte && l.refFonte !== 'categoria' ? ' *' : ''),
+          brl(l.efetivoCab), l.arr > 0 ? brl(l.efetivoCab / l.arr) : '-', brl(l.refCab) + (l.refFonte && l.refFonte !== 'categoria' ? ' *' : ''),
           (l.pct >= 0 ? '+' : '-') + nf(Math.abs(l.pct)) + '%', brl(l.totalEfetivo)];
       });
       y = tabela(doc, Object.assign({}, base, {
         startY: y,
-        head: [['Lote', 'Categoria', 'Cab.', 'Peso (kg)', 'Lance', 'Valor/cab.', compra ? 'Custo/cab.' : 'Líquido/cab.', 'R$/@', 'Referência/cab.', 'Dif.', 'Total do lote']],
+        head: [['Lote', 'Categoria', 'Cab.', 'Peso (kg)', 'Lance', compra ? 'Valor/cab.' : 'Líquido/cab.', 'R$/@', 'Referência/cab.', 'Dif.', 'Total do lote']],
         body: linhas,
-        foot: [['', 'Total', nf(t.cab, 0), '', '', brl(t.nominal / t.cab) + ' méd.', brl(t.efetivo / t.cab) + ' méd.', t.temArr && t.arr > 0 ? brl(t.efetivo / t.arr) : '-', brl(t.ref / t.cab) + ' méd.', (dif >= 0 ? '+' : '-') + nf(Math.abs((t.efetivo / t.ref - 1) * 100)) + '%', brl(t.efetivo)]],
+        foot: [['', 'Total', nf(t.cab, 0), cabPeso > 0 ? nf(pesoCab / cabPeso, 0) + ' méd.' : '', '', brl(t.efetivo / t.cab) + ' méd.', t.temArr && t.arr > 0 ? brl(t.efetivo / t.arr) : '-', brl(t.ref / t.cab) + ' méd.', (dif >= 0 ? '+' : '-') + nf(Math.abs((t.efetivo / t.ref - 1) * 100)) + '%', brl(t.efetivo)]],
         showHead: 'everyPage', showFoot: 'lastPage',
         alternateRowStyles: { fillColor: CREME },
         footStyles: { fillColor: [237, 243, 221], textColor: ESCURO, fontStyle: 'bold' },
-        columnStyles: { 0: { cellWidth: 16 }, 1: { cellWidth: 22 }, 2: { cellWidth: 13 }, 3: { cellWidth: 17 }, 4: { cellWidth: 46 }, 9: { cellWidth: 17 } },
+        columnStyles: { 0: { cellWidth: 16 }, 1: { cellWidth: 22 }, 2: { cellWidth: 13 }, 3: { cellWidth: 20 }, 4: { cellWidth: 48 }, 8: { cellWidth: 17 } },
         didParseCell: function (dd) { dd.cell.styles.halign = dd.column.index <= 1 ? 'left' : 'right'; }
       }));
       var semRef = d.lotes.filter(function (l) { return l.refFonte && l.refFonte !== 'categoria'; });
@@ -286,9 +290,8 @@
         doc.text('Produção Consultoria Rural · Calculadora Produção (versão ' + A.VERSAO + ') · ' + gerado + ' · Referências e limites são estimativas para apoiar a decisão.', M, H - 7);
         doc.text('Página ' + pg + ' de ' + total, W - M, H - 7, { align: 'right' });
       }
-      var nomeArq = semAcento(d.nome).replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^Leilao(_|$)/i, '').slice(0, 40);
       var dm = /^(\d{4})-(\d{2})-(\d{2})/.exec(d.data || '');
-      return { blob: doc.output('blob'), nome: 'Leilao_' + (nomeArq ? nomeArq + '_' : '') + (dm ? dm[3] + '-' + dm[2] + '-' + dm[1] : 'sem-data') + '.pdf', paginas: total };
+      return { blob: doc.output('blob'), nome: 'Leilao_' + (dm ? dm[3] + '-' + dm[2] + '-' + dm[1] : 'sem-data') + '.pdf', paginas: total };
     });
   }
 

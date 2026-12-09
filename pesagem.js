@@ -17,11 +17,10 @@
   var RACAS_RAPIDAS = ['Nelore', 'Angus', 'Cruzado'], MAX_BOTOES_RACA = 8;
 
   function rascVazio(lote, raca) { return { lote: lote || '', raca: raca || '', brinco: '', peso: '', obs: '' }; }
-  function nova(base) {
+  // pesagem em branco: data de hoje, rendimento de 50% e separada por lote (a pasto)
+  function nova() {
     return {
-      id: 'pz' + Date.now(), fazenda: base ? base.fazenda : '', data: A.hoje(), rend: base ? base.rend : '50',
-      tecnico: base ? base.tecnico : '', balanca: base ? base.balanca : '', destino: base ? base.destino : '',
-      separar: base && base.separar === 'baia' ? 'baia' : 'lote',
+      id: 'pz' + Date.now(), fazenda: '', data: A.hoje(), rend: '50', tecnico: '', balanca: '', destino: '', separar: 'lote',
       horaIni: '', horaFim: '', animais: [], finalizada: false, finalizadaEm: null, arroba: null,
       rascunho: rascVazio()
     };
@@ -192,7 +191,6 @@
       };
       if (lots.length > 1 || (lots[0] && lots[0].chave)) porGrupo('Por ' + g.nome, lots, function (l) { return l.chave ? g.Nome + ' ' + esc(l.lote) : 'Sem ' + g.nome; });
       if (r.temRaca && r.racas.length > 1) porGrupo('Por raça', r.racas, function (x) { return x.chave ? esc(x.raca) : 'Sem raça'; });
-      h += '<div class="acoes mais"><button type="button" class="btn sec" id="pz-venda">Levar média para a Venda</button></div>';
     }
     $('pz-resumo').innerHTML = h;
     $('pz-lista-tit').textContent = 'Animais pesados' + (r.cab ? ' (' + r.cab + ')' : '');
@@ -420,10 +418,15 @@
     } else { A.toast('Este aparelho não compartilha arquivos daqui. Baixe o PDF e envie pelo WhatsApp.'); baixar(); }
   }
 
+  /* Nova pesagem: limpa todos os campos (também fazenda, técnico, balança e destino) e volta para os dados da pesagem.
+     A pesagem finalizada continua salva como está, em "Pesagens finalizadas". */
   function comecarNova() {
-    pz = nova(pz); pdfAtual = null; editando = null; ultimoAdd = null; pendente = null;
+    var salva = pz.finalizada && pz.animais.length > 0;
+    pz = nova(); pdfAtual = null; editando = null; ultimoAdd = null; pendente = null; mostrarTodos = false;
+    $('pz-busca').value = '';
     salvarPz(); aplicarCampos(); $('pz-pdf').hidden = true; msg('', ''); render();
-    A.toast('Nova pesagem começada. Fazenda, técnico e balança continuam preenchidos.');
+    $('d-pz-dados').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    A.toast(salva ? 'Pronto para a próxima pesagem. A anterior continua salva em Pesagens finalizadas.' : 'Pronto para a próxima pesagem.');
   }
 
   /* ---------- ligações ---------- */
@@ -486,12 +489,6 @@
       if (b.id === 'ab-salvar') { salvarAbate(); return; }
       if (b.id === 'ab-fechar') { abateAberto = null; renderHist(); return; }
       if (b.id === 'pz-mostrar') { mostrarTodos = !mostrarTodos; renderLista(); return; }
-      if (b.id === 'pz-venda') {
-        var r = resumo();
-        A.definir('v-qtd', String(r.cab)); A.definir('v-peso', nf(r.mediaKg, 1).replace(/\./g, '')); A.definirUn('v-pesoUn', 'kg');
-        A.trocarAba('venda'); A.toast('Levei ' + r.cab + ' cabeças com média de ' + nf(r.mediaKg, 1) + ' kg. Confira o rendimento da venda.');
-        return;
-      }
       if (b.classList.contains('animal')) { var n = +b.getAttribute('data-n'); editando = editando === n ? null : n; render(); if (editando) { var ed = $('ed-peso'); if (ed) ed.focus(); } return; }
       if (b.id === 'ed-salvar') { salvarEdicao(); return; }
       if (b.id === 'ed-cancelar') { editando = null; render(); return; }
