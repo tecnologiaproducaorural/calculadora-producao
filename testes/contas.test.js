@@ -67,6 +67,25 @@ igual(C.compra({ peso: 360, pesoUn: 'kg', rend: 0, preco: 1, precoUn: 'cab' }).f
 igual(C.compra(Object.assign({}, baseCompra, { peso: 360, pesoUn: 'arr' })).avisos.some(a => a.indexOf('não está em kg') >= 0), true, 'aviso de @ demais');
 // erro comum: preço por cabeça digitado como se fosse por @
 igual(C.compra(Object.assign({}, baseCompra, { preco: 3900, precoUn: 'arr' })).avisos.some(a => a.indexOf('muito grande') >= 0), true, 'aviso de unidade do preço');
+// ágio só pelo preço, sem o peso (pedido do Gustavo, 09/12/2026): R$ 14/kg × 30 = R$ 420/@; ÷ R$ 320 = ágio de 31,25%
+let g = C.agioPreco({ A: 320, preco: 14, precoUn: 'kg', rend: 50 });
+igual([g.ok, g.fator, g.precoArr], [true, 30, 420], 'preço do kg × 30 = preço por @');
+perto(g.agio, 31.25, 1e-9, 'ágio pelo preço do kg');
+perto(C.agioPreco({ A: 320, preco: 12, precoUn: 'kg', rend: 52 }).precoArr, 12 * 15 / 0.52, 1e-9, 'com 52% de rendimento: × 15 ÷ 0,52');
+perto(C.agioPreco({ A: 320, preco: 300, precoUn: 'arr' }).agio, -6.25, 1e-9, 'preço por @: deságio sem o peso');
+g = C.agioPreco({ A: 320, preco: 14, precoUn: 'kg', rend: 50, prazo: 30, juros: 1 });
+perto(g.vistaArr, 420 / 1.01, 1e-9, 'a prazo: preço por @ trazido para à vista');
+perto(g.agio, (420 / 1.01 / 320 - 1) * 100, 1e-9, 'ágio a prazo');
+igual([C.agioPreco({ A: 320, preco: 3900, precoUn: 'cab' }).ok, C.agioPreco({ ref: { valor: 3840, un: 'cab' }, preco: 14, precoUn: 'kg', rend: 50 }).ok,
+  C.agioPreco({ A: 320, preco: 14, precoUn: 'kg' }).ok, C.agioPreco({ preco: 14, precoUn: 'kg', rend: 50 }).ok], [false, false, false, false],
+  'sem ágio pelo preço: por cabeça, com o valor do animal, sem rendimento ou sem arroba do dia');
+igual(C.agioPreco({ A: 320, preco: 140, precoUn: 'kg', rend: 50 }).avisos.some(a => a.indexOf('muito grande') >= 0 && a.indexOf('peso') < 0), true,
+  'aviso de unidade, sem falar do peso');
+// com o peso, a compra e a venda dão o mesmo preço por @ e o mesmo ágio
+c = C.compra(Object.assign({}, baseCompra, { preco: 14, precoUn: 'kg' }));
+perto(c.precoArr, 420, 1e-9, 'compra com peso: mesmo preço por @');
+perto(c.agio, 31.25, 1e-9, 'compra com peso: mesmo ágio');
+perto(C.venda({ A: 320, peso: 540, pesoUn: 'kg', rend: 50, preco: 12, precoUn: 'kg' }).agio, 12.5, 1e-9, 'venda por kg: ágio = kg × 30 ÷ arroba − 1');
 
 // ---------- projeção: vende com 540 kg, rend 54%, arroba do dia, 12 meses, R$ 120/mês, descontos 1,5%, mortalidade 1% ----------
 c = C.compra(Object.assign({}, baseCompra, {

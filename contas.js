@@ -100,8 +100,8 @@
     if (rendOk(rend) && (rend < 40 || rend > 65)) avisos.push('Rendimento de ' + nf(rend, 1) + '%' + sufixo + ' está fora do comum (em geral fica entre 48% e 56%; na reposição se usa 50%).');
   }
 
-  function avisoAgio(avisos, agio) {
-    if (agio > 100 || agio < -50) avisos.push('A diferença para a arroba do dia está muito grande (' + nf(agio, 1) + '%). Confira se o preço está na unidade certa (por @, por cabeça ou por kg) e se o peso está em kg ou em @.');
+  function avisoAgio(avisos, agio, semPeso) {
+    if (agio > 100 || agio < -50) avisos.push('A diferença para a arroba do dia está muito grande (' + nf(agio, 1) + '%). Confira se o preço está na unidade certa (por @, por cabeça ou por kg)' + (semPeso ? '.' : ' e se o peso está em kg ou em @.'));
   }
 
   function avisoPrazo(avisos, e) {
@@ -134,6 +134,26 @@
     if (!o.usaRef) avisoAgio(o.avisos, o.agio);
     avisoPrazo(o.avisos, e);
     if (e.proj && pos(e.proj.peso)) o.proj = projecao(e, o);
+    return o;
+  }
+
+  /* Preço por kg vivo -> preço por @: preço do kg × 15 ÷ rendimento (com 50%, como na reposição, × 30). */
+  function fatorKgArroba(rend) { return rendOk(rend) ? 15 / (rend / 100) : NaN; }
+
+  /* ÁGIO SÓ PELO PREÇO, sem o peso (pedido do Gustavo, 09/12/2026): na Compra e na Venda, o preço por kg (ou por @) e a
+     arroba do dia já dão o ágio. Por kg: preço por @ = preço do kg × 30 (rendimento de 50%). Ágio = preço por @ à vista
+     ÷ arroba do dia − 1. A conta é a mesma na compra e na venda; muda só quem ganha. Preço por cabeça, sem arroba do dia
+     ou com o valor do animal no alto: precisa do peso (ok = false). */
+  function agioPreco(e) {
+    if (temRef(e.ref) || !pos(e.A) || !pos(e.preco) || (e.precoUn !== 'kg' && e.precoUn !== 'arr')) return { ok: false };
+    var fator = e.precoUn === 'kg' ? fatorKgArroba(e.rend) : 1;
+    if (!isFinite(fator)) return { ok: false };
+    var f = fatorPrazo(e.prazo, e.juros), precoArr = e.preco * fator;
+    var o = { ok: true, avisos: [], un: e.precoUn, preco: e.preco, fator: fator, rend: e.rend, f: f, precoArr: precoArr, vistaArr: precoArr * f, A: e.A };
+    o.agio = (o.vistaArr / e.A - 1) * 100;
+    if (e.precoUn === 'kg') avisosAnimal(o.avisos, NaN, 'kg', e.rend, '');
+    avisoAgio(o.avisos, o.agio, true);
+    avisoPrazo(o.avisos, e);
     return o;
   }
 
@@ -372,7 +392,7 @@
   }
 
   var Contas = {
-    lerNumero: lerNumero, fatorPrazo: fatorPrazo, animal: animal, compra: compra, venda: venda,
+    lerNumero: lerNumero, fatorPrazo: fatorPrazo, animal: animal, compra: compra, venda: venda, agioPreco: agioPreco, fatorKgArroba: fatorKgArroba,
     resumoPesagem: resumoPesagem, chaveLote: chaveLote, chaveRaca: chaveRaca, nomeGrupo: nomeGrupo, DIAS_MES: DIAS_MES,
     resultadoAbate: resultadoAbate, unidadeCarcaca: unidadeCarcaca,
     leilao: leilao, fatorParcelas: fatorParcelas, refPorCabeca: refPorCabeca,
