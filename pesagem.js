@@ -1,6 +1,6 @@
-/* Tela de PESAGEM: lote, brinco, peso e observação; contagem e médias por lote; valor com a arroba do dia;
-   finalizar gera o PDF (pdf.js). Mesmas contas da planilha "Pesagem_Embarque" (aba Resumo). Tudo fica salvo no celular;
-   a pesagem finalizada vai sozinha para o Drive da Produção (envio.js). */
+/* Tela de PESAGEM: lote (a pasto) ou baia (confinamento), raça, brinco, peso e observação; contagem e médias por lote ou
+   baia; valor com a arroba do dia; finalizar gera o PDF (pdf.js). Mesmas contas da planilha "Pesagem_Embarque"
+   (aba Resumo). Tudo fica salvo no celular; a pesagem finalizada vai sozinha para o Drive da Produção (envio.js). */
 (function () {
   'use strict';
   var A = window.App, $ = A.$, nf = A.nf, brl = A.brl, esc = A.esc;
@@ -9,23 +9,32 @@
   var NA_LISTA = 30;           // a lista mostra os últimos 30 animais (busca e "mostrar todos" acham os outros)
   var mostrarTodos = false;
   var CAMPOS = ['fazenda', 'data', 'rend', 'tecnico', 'balanca', 'destino'];
+  // sugestões do campo Raça (pode escrever qualquer outra; as já usadas na pesagem também aparecem)
+  var RACAS = ['Nelore', 'Anelorado', 'Angus', 'Brangus', 'Cruzado', 'Meio-sangue Angus', 'Senepol', 'Tabapuã', 'Guzerá',
+    'Brahman', 'Hereford', 'Braford', 'Caracu', 'Mestiço'];
 
+  function rascVazio(lote, raca) { return { lote: lote || '', raca: raca || '', brinco: '', peso: '', obs: '' }; }
   function nova(base) {
     return {
       id: 'pz' + Date.now(), fazenda: base ? base.fazenda : '', data: A.hoje(), rend: base ? base.rend : '50',
       tecnico: base ? base.tecnico : '', balanca: base ? base.balanca : '', destino: base ? base.destino : '',
+      separar: base && base.separar === 'baia' ? 'baia' : 'lote',
       horaIni: '', horaFim: '', animais: [], finalizada: false, finalizadaEm: null, arroba: null,
-      rascunho: { lote: '', brinco: '', peso: '', obs: '' }
+      rascunho: rascVazio()
     };
   }
+  /* Também arruma pesagens antigas (de antes da raça e da baia): ficam separadas por lote, sem raça. */
   function valida(p) {
     if (!p || typeof p !== 'object' || !Array.isArray(p.animais)) return null;
-    p.rascunho = p.rascunho || { lote: '', brinco: '', peso: '', obs: '' };
+    p.rascunho = p.rascunho || rascVazio();
+    p.separar = p.separar === 'baia' ? 'baia' : 'lote';
     CAMPOS.forEach(function (k) { if (p[k] == null) p[k] = k === 'rend' ? '50' : ''; });
     p.animais = p.animais.filter(function (a) { return a && typeof a.peso === 'number' && a.peso > 0; });
-    p.animais.forEach(function (a, i) { a.n = i + 1; a.lote = a.lote || ''; a.brinco = a.brinco || ''; a.obs = a.obs || ''; });
+    p.animais.forEach(function (a, i) { a.n = i + 1; a.lote = a.lote || ''; a.raca = a.raca || ''; a.brinco = a.brinco || ''; a.obs = a.obs || ''; });
     return p;
   }
+  function grupo() { return Contas.nomeGrupo(pz.separar); }
+  function limpaRaca(t) { var s = String(t || '').trim().replace(/\s+/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); } // "nelore" vira "Nelore"
   var pz = valida(A.ler(CH_ATUAL, null)) || nova();
   var hist = (A.ler(CH_HIST, []) || []).map(valida).filter(Boolean);
   var pendente = null, ultimoAdd = null, editando = null, pdfAtual = null, avisouGravar = false;
@@ -55,14 +64,34 @@
   /* ---------- campos da tela ---------- */
   function aplicarCampos() {
     CAMPOS.forEach(function (k) { var el = $('pz-' + k); if (el) el.value = pz[k] || ''; });
-    ['lote', 'brinco', 'peso', 'obs'].forEach(function (k) { $('pz-' + k).value = pz.rascunho[k] || ''; });
+    ['lote', 'raca', 'brinco', 'peso', 'obs'].forEach(function (k) { $('pz-' + k).value = pz.rascunho[k] || ''; });
     $('d-pz-dados').open = !pz.animais.length || !pz.fazenda;
+    aplicarGrupo();
+  }
+  /* Lote (pasto) ou baia (confinamento): muda o nome do campo e os textos; os números são os mesmos. */
+  function aplicarGrupo() {
+    $('pz-lote-rot').textContent = grupo().Nome;
+    document.querySelectorAll('#pz-sep button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-sep') === pz.separar)); });
+  }
+  function trocarGrupo(sep) {
+    sep = sep === 'baia' ? 'baia' : 'lote';
+    if (sep === pz.separar) return;
+    pz.separar = sep; marcarAlterada(); salvarPz(); aplicarGrupo(); render();
+  }
+  var racasHtml = null;
+  function atualizarRacas() {
+    var vistas = Object.create(null), h = '';
+    RACAS.concat(pz.animais.map(function (a) { return a.raca; })).forEach(function (x) {
+      var k = Contas.chaveRaca(x);
+      if (k && !vistas[k]) { vistas[k] = true; h += '<option value="' + esc(limpaRaca(x)) + '">'; }
+    });
+    if (h !== racasHtml) { racasHtml = h; $('pz-racas').innerHTML = h; }
   }
 
   /* ---------- adicionar animal ---------- */
   function adicionar() {
     var peso = Contas.lerNumero($('pz-peso').value);
-    var lote = $('pz-lote').value.trim(), brinco = $('pz-brinco').value.trim(), obs = $('pz-obs').value.trim();
+    var lote = $('pz-lote').value.trim(), raca = limpaRaca($('pz-raca').value), brinco = $('pz-brinco').value.trim(), obs = $('pz-obs').value.trim();
     if (!(peso > 0)) { msg('err', 'Digite o peso em kg.'); focoPeso(); return; }
     var alertas = [];
     if (peso < 30 || peso > 1300) alertas.push(nf(peso, 1) + ' kg está fora do comum');
@@ -79,14 +108,14 @@
     pendente = null;
     marcarAlterada();
     if (!pz.horaIni) pz.horaIni = A.hora();
-    var an = { n: pz.animais.length + 1, lote: lote, brinco: brinco, peso: peso, obs: obs, t: Date.now() };
+    var an = { n: pz.animais.length + 1, lote: lote, raca: raca, brinco: brinco, peso: peso, obs: obs, t: Date.now() };
     pz.animais.push(an);
-    pz.rascunho = { lote: lote, brinco: '', peso: '', obs: '' };
-    $('pz-peso').value = ''; $('pz-brinco').value = ''; $('pz-obs').value = '';
+    pz.rascunho = rascVazio(lote, raca); // lote (ou baia) e raça continuam para o próximo animal
+    $('pz-peso').value = ''; $('pz-brinco').value = ''; $('pz-obs').value = ''; $('pz-raca').value = raca;
     salvarPz();
     ultimoAdd = an.t;
     render();
-    msg('', '<span class="ok">Nº ' + an.n + ' adicionado: ' + (lote ? 'lote ' + esc(lote) + ' · ' : '') + nf(peso, 1) + ' kg' +
+    msg('', '<span class="ok">Nº ' + an.n + ' adicionado: ' + (lote ? grupo().nome + ' ' + esc(lote) + ' · ' : '') + (raca ? esc(raca) + ' · ' : '') + nf(peso, 1) + ' kg' +
       (isFinite(arrDe(peso)) ? ' (' + nf(arrDe(peso)) + ' @)' : '') + '</span><button type="button" id="pz-desfazer">Desfazer</button>');
     if (navigator.vibrate) { try { navigator.vibrate(30); } catch (e) { /* sem vibração */ } }
     focoPeso();
@@ -96,8 +125,8 @@
     if (!ult || ult.t !== ultimoAdd) { msg('err', 'Só dá para desfazer o último animal adicionado. Para outro, toque nele na lista.'); return; }
     pz.animais.pop(); ultimoAdd = null;
     marcarAlterada();
-    $('pz-lote').value = ult.lote; $('pz-brinco').value = ult.brinco; $('pz-peso').value = nf(ult.peso, ult.peso % 1 ? 1 : 0).replace(/\./g, ''); $('pz-obs').value = ult.obs;
-    pz.rascunho = { lote: ult.lote, brinco: ult.brinco, peso: $('pz-peso').value, obs: ult.obs };
+    $('pz-lote').value = ult.lote; $('pz-raca').value = ult.raca || ''; $('pz-brinco').value = ult.brinco; $('pz-peso').value = nf(ult.peso, ult.peso % 1 ? 1 : 0).replace(/\./g, ''); $('pz-obs').value = ult.obs;
+    pz.rascunho = { lote: ult.lote, raca: ult.raca || '', brinco: ult.brinco, peso: $('pz-peso').value, obs: ult.obs };
     salvarPz(); render();
     msg('', '<span class="ok">Nº ' + ult.n + ' desfeito. Os dados voltaram para os campos para você corrigir.</span>');
     focoPeso();
@@ -105,15 +134,15 @@
 
   /* ---------- mostrar ---------- */
   function render() {
-    var r = resumo(), lots = r.lotes;
+    var r = resumo(), lots = r.lotes, g = grupo();
     // dados
-    var partes = [pz.fazenda, A.dataBR(pz.data), pz.tecnico].filter(Boolean);
+    var partes = [pz.separar === 'baia' ? 'Confinamento' : '', pz.fazenda, A.dataBR(pz.data), pz.tecnico].filter(Boolean);
     $('pz-dados-resumo').textContent = partes.length ? partes.join(' · ') : 'fazenda, data, técnico…';
     $('pz-horas').textContent = 'Início ' + (pz.horaIni || '—') + ' · Fim ' + (pz.horaFim || '—') + ' (automático)';
     // contadores
     var loteAtual = Contas.chaveLote($('pz-lote').value), c = '';
     var la = lots.filter(function (l) { return l.chave === loteAtual; })[0];
-    if (loteAtual) c += '<div class="cont lote">Lote ' + esc($('pz-lote').value.trim()) + '<b>' + (la ? la.cab : 0) + ' cab.</b>' + (la ? 'média ' + nf(la.mediaKg, 1) + ' kg' : 'nenhum ainda') + '</div>';
+    if (loteAtual) c += '<div class="cont lote">' + g.Nome + ' ' + esc($('pz-lote').value.trim()) + '<b>' + (la ? la.cab : 0) + ' cab.</b>' + (la ? 'média ' + nf(la.mediaKg, 1) + ' kg' : 'nenhum ainda') + '</div>';
     c += '<div class="cont">Total<b>' + r.cab + ' cab.</b>' + (r.cab ? 'média ' + nf(r.mediaKg, 1) + ' kg' : 'nenhum ainda') + '</div>';
     $('pz-cont').innerHTML = c;
     // resumo
@@ -133,9 +162,9 @@
       h += '</div>';
       if (!isFinite(r.arroba)) h += '<p class="nota">Preencha a arroba do dia (no alto) para ver o valor do gado pesado.</p>';
       if (lots.length > 1 || (lots[0] && lots[0].chave)) {
-        h += '<h3 class="sub">Por lote</h3><div class="linhas">';
+        h += '<h3 class="sub">Por ' + g.nome + '</h3><div class="linhas">';
         lots.forEach(function (l) {
-          h += '<div class="lin lote"><span><b>' + (l.chave ? 'Lote ' + esc(l.lote) : 'Sem lote') + '</b> · ' + l.cab + ' cab.' +
+          h += '<div class="lin lote"><span><b>' + (l.chave ? g.Nome + ' ' + esc(l.lote) : 'Sem ' + g.nome) + '</b> · ' + l.cab + ' cab.' +
             '<small>total ' + nf(l.kgTot, 1) + ' kg' + (isFinite(r.arroba) ? ' · ' + brl(l.valor) : '') + '</small></span>' +
             '<b>' + nf(l.mediaKg, 1) + ' kg<small>média · ' + nf(l.mediaArr) + ' @</small></b></div>';
         });
@@ -147,19 +176,21 @@
     $('pz-lista-tit').textContent = 'Animais pesados' + (r.cab ? ' (' + r.cab + ')' : '');
     $('pz-lista-dica').hidden = !r.cab;
     renderLista();
+    atualizarRacas();
     $('pz-finalizar').disabled = !r.cab;
   }
-  /* Lista: os últimos 30 (rápido mesmo com 1.000 animais); a busca procura nº, brinco, lote ou observação em todos. */
+  /* Lista: os últimos 30 (rápido mesmo com 1.000 animais); a busca procura nº, brinco, raça, lote (ou baia) ou observação em todos. */
   function renderLista() {
-    var q = ($('pz-busca').value || '').trim().toUpperCase(), todos = pz.animais, mostra, L = '';
+    var q = ($('pz-busca').value || '').trim().toUpperCase(), qr = Contas.chaveRaca(q), todos = pz.animais, mostra, L = '', g = grupo();
     $('pz-busca').parentNode.hidden = todos.length < 10 && !q;
     if (q) {
       mostra = todos.filter(function (a) {
-        return String(a.n) === q || (a.brinco && a.brinco.toUpperCase().indexOf(q) >= 0) || (a.obs && a.obs.toUpperCase().indexOf(q) >= 0) || Contas.chaveLote(a.lote) === q;
+        return String(a.n) === q || (a.brinco && a.brinco.toUpperCase().indexOf(q) >= 0) || (a.obs && a.obs.toUpperCase().indexOf(q) >= 0) ||
+          (a.raca && Contas.chaveRaca(a.raca).indexOf(qr) >= 0) || Contas.chaveLote(a.lote) === q;
       });
     } else mostra = mostrarTodos ? todos : todos.slice(-NA_LISTA);
     for (var i = mostra.length - 1; i >= 0; i--) {
-      var a = mostra[i], det = [a.lote ? 'lote ' + esc(a.lote) : 'sem lote', a.brinco ? 'brinco ' + esc(a.brinco) : '', a.obs ? esc(a.obs) : ''].filter(Boolean).join(' · ');
+      var a = mostra[i], det = [a.lote ? g.nome + ' ' + esc(a.lote) : 'sem ' + g.nome, a.raca ? esc(a.raca) : '', a.brinco ? 'brinco ' + esc(a.brinco) : '', a.obs ? esc(a.obs) : ''].filter(Boolean).join(' · ');
       L += '<button type="button" class="animal" data-n="' + a.n + '"><span class="n">' + a.n + '</span><span class="d">' + det + '</span><span class="p">' + nf(a.peso, 1) + ' kg<small>' + nf(arrDe(a.peso)) + ' @</small></span></button>';
       if (editando === a.n) L += editor(a);
     }
@@ -170,19 +201,20 @@
     $('pz-lista').innerHTML = L || '<p class="vazio">A lista aparece aqui conforme você pesa.</p>';
   }
   function editor(a) {
-    return '<div class="editar" id="pz-ed"><div class="grade">' +
-      '<div class="f"><label for="ed-lote">Lote</label><div class="campo"><input id="ed-lote" data-pzr="ed" value="' + esc(a.lote) + '" autocomplete="off"></div></div>' +
+    return '<div class="editar" id="pz-ed"><div class="grade dupla">' +
+      '<div class="f"><label for="ed-lote">' + grupo().Nome + '</label><div class="campo"><input id="ed-lote" data-pzr="ed" value="' + esc(a.lote) + '" autocomplete="off"></div></div>' +
+      '<div class="f"><label for="ed-raca">Raça</label><div class="campo"><input id="ed-raca" data-pzr="ed" list="pz-racas" value="' + esc(a.raca) + '" autocomplete="off" autocapitalize="words"></div></div>' +
       '<div class="f"><label for="ed-brinco">Brinco / ID</label><div class="campo"><input id="ed-brinco" data-pzr="ed" value="' + esc(a.brinco) + '" autocomplete="off"></div></div>' +
       '<div class="f"><label for="ed-peso">Peso (kg)</label><div class="campo"><input id="ed-peso" data-pzr="ed" inputmode="decimal" value="' + esc(String(a.peso).replace('.', ',')) + '" autocomplete="off"></div></div>' +
-      '<div class="f"><label for="ed-obs">Observação</label><div class="campo"><input id="ed-obs" data-pzr="ed" value="' + esc(a.obs) + '" autocomplete="off"></div></div>' +
-      '</div><div class="acoes"><button type="button" class="btn peq" id="ed-salvar">Salvar</button><button type="button" class="btn sec peq" id="ed-apagar">Apagar nº ' + a.n + '</button><button type="button" class="btn sec peq" id="ed-cancelar">Cancelar</button></div></div>';
+      '</div><div class="f"><label for="ed-obs">Observação</label><div class="campo"><input id="ed-obs" data-pzr="ed" value="' + esc(a.obs) + '" autocomplete="off"></div></div>' +
+      '<div class="acoes"><button type="button" class="btn peq" id="ed-salvar">Salvar</button><button type="button" class="btn sec peq" id="ed-apagar">Apagar nº ' + a.n + '</button><button type="button" class="btn sec peq" id="ed-cancelar">Cancelar</button></div></div>';
   }
   function salvarEdicao() {
     var a = pz.animais[editando - 1]; if (!a) return;
     var peso = Contas.lerNumero($('ed-peso').value);
     if (!(peso > 0)) { A.toast('Peso inválido.'); return; }
     marcarAlterada();
-    a.lote = $('ed-lote').value.trim(); a.brinco = $('ed-brinco').value.trim(); a.peso = peso; a.obs = $('ed-obs').value.trim();
+    a.lote = $('ed-lote').value.trim(); a.raca = limpaRaca($('ed-raca').value); a.brinco = $('ed-brinco').value.trim(); a.peso = peso; a.obs = $('ed-obs').value.trim();
     editando = null; salvarPz(); render(); A.toast('Nº ' + a.n + ' corrigido.');
   }
   function apagarAnimal() {
@@ -287,6 +319,9 @@
   A.ouvir('iniciar', function () {
     aplicarCampos();
     $('pz-peso').setAttribute('data-enter-proprio', '');
+    // Enter no brinco vai direto para o peso (a observação, ao lado, é rara)
+    $('pz-brinco').setAttribute('data-enter-proprio', '');
+    $('pz-brinco').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); focoPeso(); } });
     document.addEventListener('input', function (ev) {
       var t = ev.target;
       if (t.hasAttribute && t.hasAttribute('data-pz')) {
@@ -320,6 +355,7 @@
       var b = ev.target.closest ? ev.target.closest('button') : null;
       if (!b) return;
       if (b.id === 'pz-desfazer') { desfazer(); return; }
+      if (b.hasAttribute('data-sep')) { trocarGrupo(b.getAttribute('data-sep')); return; }
       if (b.id === 'pz-mostrar') { mostrarTodos = !mostrarTodos; renderLista(); return; }
       if (b.id === 'pz-venda') {
         var r = resumo();
@@ -335,7 +371,7 @@
       if ((id = b.getAttribute('data-hpdf'))) { var hp = acharHist(id); if (hp) gerarPdf(hp, b); return; }
       if ((id = b.getAttribute('data-habrir'))) {
         var ha = acharHist(id); if (!ha) return;
-        var abrir = function () { pz = valida(JSON.parse(JSON.stringify(ha))); pz.rascunho = { lote: '', brinco: '', peso: '', obs: '' }; pdfAtual = null; editando = null; salvarPz(); aplicarCampos(); $('pz-pdf').hidden = true; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); A.toast('Pesagem aberta. Se mudar algo, finalize de novo para atualizar o PDF.'); };
+        var abrir = function () { pz = valida(JSON.parse(JSON.stringify(ha))); pz.rascunho = rascVazio(); pdfAtual = null; editando = null; salvarPz(); aplicarCampos(); $('pz-pdf').hidden = true; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); A.toast('Pesagem aberta. Se mudar algo, finalize de novo para atualizar o PDF.'); };
         if (pz.animais.length && !pz.finalizada && pz.id !== ha.id) A.doisToques('abrir-' + id, b, 'Apagar a atual?', abrir); else abrir();
         return;
       }
