@@ -320,6 +320,40 @@ try:
         page.fill('#arrobaDia', '320')
         ok(texto(page, '#arroba-rot') == 'Arroba do dia' and 'Perdendo R$ 97,20 por cabeça' in texto(page, '#res-venda'), 'volta para a arroba do dia')
 
+        # ---------------- ágio pelo preço do kg, sem o peso (pedido do Gustavo, 09/12/2026) ----------------
+        page.click('#aba-compra')
+        page.fill('#c-peso', '')
+        page.fill('#c-preco', '')
+        page.type('#c-preco', '14')  # tecla por tecla, como no celular: vira por kg já na primeira (antes estava por cabeça)
+        ok(page.get_attribute('[data-un="c-precoUn"] button[data-v="kg"]', 'aria-pressed') == 'true', 'preço 14 vira por kg enquanto digita')
+        r = texto(page, '#res-compra')
+        ok('Ágio de 31,25%' in r and 'R$ 420,00 por @ ÷ R$ 320,00' in r and 'R$ 14,00 por kg × 30' in r and 'Preencha o peso para ver por cabeça e no lote' in r,
+           'compra: ágio pelo preço do kg, sem o peso', r)
+        page.evaluate("document.getElementById('res-compra').scrollIntoView({block: 'center'})")
+        page.screenshot(path=os.path.join(SAIDA, 'agio-kg.png'))
+        page.fill('#c-peso', '200')
+        r = texto(page, '#res-compra')
+        ok('Perdendo R$ 666,67 por cabeça' in r and 'Ágio de 31,25% sobre a arroba do dia' in r and 'R$ 420,00/@ · R$ 14,00 por kg × 30' in r, 'compra com o peso: mesma conta do kg', r)
+        page.fill('#c-peso', '360')
+        page.click('[data-un="c-precoUn"] button[data-v="cab"]')
+        page.fill('#c-preco', '3.900')
+        ok('Perdendo R$ 60,00 por cabeça' in texto(page, '#res-compra'), 'compra volta ao normal')
+        page.click('#aba-venda')
+        page.fill('#v-peso', '')
+        page.fill('#v-rend', '50')
+        page.fill('#v-preco', '')
+        page.type('#v-preco', '12')
+        r = texto(page, '#res-venda')
+        ok('Ágio de 12,50%' in r and 'R$ 360,00 por @ ÷ R$ 320,00' in r and 'R$ 12,00 por kg × 30' in r, 'venda: ágio pelo preço do kg, sem o peso', r)
+        page.fill('#v-rend', '52')
+        r = texto(page, '#res-venda')
+        ok('Ágio de 8,17%' in r and 'R$ 12,00 por kg × 28,85 (rendimento de 52%)' in r, 'venda: com outro rendimento, a conta diz qual', r)
+        page.fill('#v-rend', '54')
+        page.fill('#v-peso', '540')
+        page.fill('#v-preco', '315')
+        page.locator('#v-preco').blur()
+        ok('Perdendo R$ 97,20 por cabeça' in texto(page, '#res-venda'), 'venda volta ao normal')
+
         # ---------------- PESAGEM (pesos da planilha Pesagem_Embarque_Palmeiras) ----------------
         page.click('#aba-pesagem')
         ok(page.is_hidden('#d-l-ref'), 'referências escondidas na pesagem')
@@ -337,8 +371,15 @@ try:
         ok('lote 1 · Nelore · 710,0 kg' in texto(page, '#pz-msg'), 'confirmação com lote e raça', texto(page, '#pz-msg'))
         ok(page.input_value('#pz-lote') == '1' and page.input_value('#pz-raca') == 'Nelore', 'lote e raça continuam preenchidos para o próximo animal')
         ok(page.locator('#pz-racas option[value="Tabapuã"]').count() == 1, 'sugestões de raça')
+        ok([x.strip() for x in page.locator('#pz-botoes-raca button').all_inner_texts()] == ['Nelore', 'Angus', 'Cruzado'] and
+           texto(page, '#pz-botoes-raca [aria-pressed="true"]') == 'Nelore', 'botões de raça, com a escolhida marcada')
         page.fill('#pz-lote', '2')
-        page.fill('#pz-raca', 'Angus')
+        page.focus('#pz-peso')
+        page.evaluate("window.__saiu = 0; document.getElementById('pz-peso').addEventListener('blur', () => window.__saiu++)")
+        page.tap('#pz-botoes-raca [data-raca="Angus"]')
+        ok(page.input_value('#pz-raca') == 'Angus' and texto(page, '#pz-botoes-raca [aria-pressed="true"]') == 'Angus', 'um toque no botão troca a raça')
+        ok(page.evaluate("document.activeElement.id") == 'pz-peso' and page.evaluate('window.__saiu') == 0, 'o toque no botão não tira o cursor do peso (teclado continua aberto)',
+           str(page.evaluate('window.__saiu')))
         page.fill('#pz-brinco', '1234')
         page.press('#pz-brinco', 'Enter')
         ok(page.evaluate("document.activeElement.id") == 'pz-peso', 'Enter no brinco vai para o peso')
@@ -367,6 +408,7 @@ try:
         ok('R$ 33.642,67' in r, 'pesagem: valor total com arroba de R$ 320', r)
         ok(re.search(r'Lote 1 · 3 cab\.\s*total 1\.960,0 kg · R\$ 20\.906,67\s*653,3 kg\s*média · 21,78 @', r) is not None, 'pesagem: linha do lote 1', r)
         ok(re.search(r'Lote 2 · 2 cab\.\s*total 1\.194,0 kg · R\$ 12\.736,00\s*597,0 kg\s*média · 19,90 @', r) is not None, 'pesagem: linha do lote 2', r)
+        ok('Por raça' in r and re.search(r'Nelore · 4 cab\.\s*total 2\.611,0 kg', r) is not None and 'Angus · 1 cab.' in r, 'resumo por raça na tela', r)
         ok(texto(page, 'button.animal[data-n="4"] .d') == 'lote 2 · Angus · brinco 1234', 'lista mostra lote, raça e brinco', texto(page, 'button.animal[data-n="4"] .d'))
         busca = "q => { const b = document.getElementById('pz-busca'); b.value = q; b.dispatchEvent(new Event('input', {bubbles: true})); }"
         page.evaluate(busca, 'angus')
@@ -434,12 +476,49 @@ try:
         ok(len(RECEBIDOS) >= 3 and len({x['corpo']['id'] for x in RECEBIDOS}) == 1, 'reenvio usa o mesmo id (o receptor atualiza, não duplica)',
            str([x['corpo']['id'] for x in RECEBIDOS]))
 
+        # ---------------- resultado do abate (romaneio do frigorífico), lançado na pesagem finalizada ----------------
+        ok('Lançar resultado do abate' in texto(page, '#pz-hist'), 'pesagem finalizada: link para o abate')
+        page.click('#pz-hist [data-habate]')
+        ok(page.is_visible('#ab-ed') and page.evaluate("document.activeElement.id") == 'ab-carcaca', 'abre o quadro do abate com o cursor no peso de carcaça')
+        page.fill('#ab-carcaca', '113,544')
+        ok(page.get_attribute('#ab-un [data-abun="arr"]', 'aria-pressed') == 'true' and texto(page, '#ab-suf') == '@', 'peso de carcaça em @ reconhecido pelo valor')
+        page.fill('#ab-carcaca', '1.703,16')
+        ok(page.get_attribute('#ab-un [data-abun="kg"]', 'aria-pressed') == 'true' and texto(page, '#ab-suf') == 'kg', 'peso de carcaça em kg reconhecido pelo valor')
+        ra = texto(page, '#ab-res')
+        ok('54,00%' in ra and 'na pesagem: 50,0%' in ra and '113,54 @' in ra and '22,71 @ por cabeça' in ra, 'rendimento real do abate', ra)
+        ok('Digite o valor da @ vendida' in ra, 'sem o valor da @: pede o valor', ra)
+        page.fill('#ab-arroba', '320')
+        page.fill('#ab-bonif', '500')
+        ra = texto(page, '#ab-res')
+        ok('R$ 36.334,08' in ra and 'R$ 500,00' in ra and 'R$ 36.834,08' in ra and 'R$ 7.366,82' in ra and 'R$ 11,68 por kg vivo' in ra, 'valor da venda do abate', ra)
+        ok('falta atualizar o PDF' in texto(page, '#pz-hist') and page.evaluate("document.activeElement.id") == 'ab-bonif', 'lembra de atualizar o PDF, sem tirar o cursor')
+        page.screenshot(path=os.path.join(SAIDA, 'abate.png'), full_page=True)
+        antes_abate = len(RECEBIDOS)
+        page.click('#ab-salvar')
+        page.wait_for_selector('#pz-pdf:not([hidden])', timeout=20000)
+        ok(page.is_hidden('#ab-ed') and 'Abate: rendimento 54,0% · R$ 36.834,08' in texto(page, '#pz-hist') and 'falta atualizar' not in texto(page, '#pz-hist'),
+           'abate salvo na pesagem', texto(page, '#pz-hist'))
+        ok(esperar(lambda: len(RECEBIDOS) > antes_abate, 15), 'abate enviado para a Produção')
+        if len(RECEBIDOS) > antes_abate:
+            ca = RECEBIDOS[-1]['corpo']
+            ok(ca['id'] == RECEBIDOS[0]['corpo']['id'] and ca['abate']['rendimento'] == 54 and ca['abate']['valorTotal'] == 36834.08 and ca['abate']['bonificacao'] == 500
+               and ca['abate']['cab'] == 5 and ca['abate']['carcacaKg'] == 1703.2, 'envio leva o abate, na mesma pesagem', json.dumps(ca.get('abate')))
+        with page.expect_download() as d:
+            page.click('#pz-baixar')
+        pdfa = os.path.join(SAIDA, 'pesagem-abate.pdf')
+        d.value.save_as(pdfa)
+        ta = subprocess.run(['pdftotext', '-layout', pdfa, '-'], capture_output=True, text=True).stdout
+        for trecho in ['RESULTADO DO ABATE', '1.703,2', '113,54', '54,00%', '50,0%', 'R$ 320,00', 'R$ 36.334,08', 'R$ 500,00', 'R$ 36.834,08', 'R$ 7.366,82',
+                       'R$ 11,68', 'Rendimento de carcaça = peso de carcaça ÷ peso vivo pesado na fazenda.', 'POR LOTE', 'POR RAÇA']:
+            ok(trecho in ta, 'PDF do abate tem: ' + trecho, trecho)
+
         # ---------------- dados continuam depois de fechar ----------------
         page.reload()
         page.wait_for_load_state('networkidle')
         ok(page.input_value('#arrobaDia') == '320', 'arroba continua salva')
         ok(page.is_visible('#painel-pesagem'), 'abre na última aba usada')
         ok('Cabeças pesadas\n5' in texto(page, '#pz-resumo'), 'pesagem continua salva')
+        ok('Abate: rendimento 54,0% · R$ 36.834,08' in texto(page, '#pz-hist'), 'resultado do abate continua salvo')
         page.click('#aba-compra')
         ok('Perdendo R$ 60,00 por cabeça' in texto(page, '#res-compra'), 'compra continua salva')
 
