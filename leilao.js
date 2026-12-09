@@ -1,5 +1,7 @@
-/* Tela de LEILÃO: referências por categoria, condições (comprando ou vendendo, comissão, parcelas, prazo), faixa de peso da
-   categoria (com aviso e botão para trocar), lance cantado x referência, preço limite antes do lance, lotes arrematados com total e PDF.
+/* Tela de LEILÃO (quem está comprando): referências por categoria, faixa de peso da categoria (com aviso e botão para trocar),
+   lance cantado x referência, preço limite antes do lance, lotes arrematados com total e PDF.
+   Lance por cabeça, por kg ou por @ é à vista; por parcela, o app pergunta quantas são e o valor por cabeça é
+   parcela × nº de parcelas (sem juros e sem comissão: quem compra já sabe a condição do leilão). A @ é peso ÷ 30 (50%).
    As contas ficam em contas.js (Contas.leilao); os campos e as escolhas são salvos por app.js; a lista de lotes, aqui. */
 (function () {
   'use strict';
@@ -13,6 +15,7 @@
   var dados = A.ler(CH, null);
   if (!dados || !Array.isArray(dados.lotes)) dados = { lotes: [] };
   var ultimo = null, pdfAtual = null, passosUn = null;
+  var REND = 50; // no leilão a @ é peso ÷ 30
 
   function salvar() { if (!A.gravar(CH, dados)) A.toast('Não deu para salvar a lista do leilão (memória cheia?).'); }
   function cat() { return A.est.un['l-cat'] || 'bezerro'; }
@@ -20,9 +23,8 @@
   function ler() {
     var n = A.num, u = A.est.un, c = cat(), b = A.base();
     return {
-      A: b.valor, Aun: b.un, papel: u['l-papel'], qtd: n('l-qtd'), peso: n('l-peso'), rend: n('l-rend'),
-      lance: n('l-lance'), lanceUn: u['l-lanceUn'], nParc: n('l-nparc'), pag: u['l-pag'],
-      dia1: n('l-dia1'), interv: n('l-interv'), juros: n('l-juros'), com: n('l-com'),
+      A: b.valor, Aun: b.un, papel: 'compra', qtd: n('l-qtd'), peso: n('l-peso'), rend: REND,
+      lance: n('l-lance'), lanceUn: u['l-lanceUn'], nParc: n('l-parcelas'),
       ref: { valor: n('lr-' + c), un: u['lr-' + c + 'Un'] }
     };
   }
@@ -47,13 +49,9 @@
     return brl(v) + ' ' + UN[un] + (un === 'parc' && n ? ' (' + n + 'x)' : '');
   }
 
-  function resumos(e) {
+  function resumoRefs() {
     var feitas = CATS.filter(function (c) { return A.num('lr-' + c[0]) > 0; }).length;
     $('l-ref-resumo').textContent = feitas ? feitas + ' de 8 preenchidas' : 'nenhuma preenchida';
-    var partes = [e.papel === 'venda' ? 'vendendo' : 'comprando'];
-    if (e.com > 0) partes.push('comissão ' + A.nfx(e.com) + '%');
-    partes.push(e.pag === 'parc' ? (e.nParc > 0 ? nf(e.nParc, 0) + ' parcelas' : 'parcelado') : 'à vista');
-    $('l-cond-resumo').textContent = partes.join(' · ');
   }
 
   // botões para subir o lance conforme o leiloeiro canta (e um para voltar o menor passo)
@@ -66,11 +64,9 @@
   }
 
   function mostrar() {
-    var e = ler(), r = Contas.leilao(e), el = $('res-leilao'), det = $('res-leilao-det'), compra = e.papel !== 'venda', c = cat();
-    $('painel-leilao').classList.toggle('parcelado', e.pag === 'parc');
-    $('l-arrematei').textContent = compra ? 'Arrematei' : 'Vendi';
-    $('l-lista-tit').textContent = compra ? 'Lotes arrematados' : 'Lotes vendidos';
-    resumos(e);
+    var e = ler(), r = Contas.leilao(e), el = $('res-leilao'), det = $('res-leilao-det'), c = cat();
+    $('painel-leilao').classList.toggle('parcelado', e.lanceUn === 'parc'); // mostra "Quantas parcelas?"
+    resumoRefs();
     passos(e);
     mostrarFaixa(c, e.peso);
     ultimo = null; det.innerHTML = '';
@@ -78,16 +74,16 @@
     var h = '', un = e.lanceUn, fonte = r.refFonte === 'categoria' ? 'referência ' + NOME[c].toLowerCase() : r.refFonte;
     var masc = r.refFonte === 'valor do animal', pela = (masc ? 'pelo ' : 'pela ') + fonte, da = (masc ? 'do ' : 'da ') + fonte;
     var chip = NOME[c] + ($('l-lote').value.trim() ? ' · lote ' + esc($('l-lote').value.trim()) : '') + (r.q > 1 ? ' · ' + A.cabTxt(r.q) : '');
-    // limite: o que dá para dar (compra) ou o mínimo para aceitar (venda), na unidade em que o lance é cantado
+    // limite: o que dá para dar, na unidade em que o lance é cantado
     if (isFinite(r.lim) && r.lim > 0) {
       var extra = [];
       if (un !== 'cab') extra.push(brl(r.limCab) + ' por cabeça');
       if (un !== 'kg' && e.peso > 0) extra.push(brl(r.limCab / e.peso) + ' por kg');
       if (un !== 'arr' && isFinite(r.arr)) extra.push(brl(r.limCab / r.arr) + ' por @');
-      h += '<div class="lim"><div class="t">' + (compra ? 'Pode ir até ' : 'Não venda abaixo de ') + brl(r.lim) + ' ' + UN[un] + '</div>' +
-        '<div class="s">' + (extra.length ? '= ' + extra.join(' · ') + ' · ' : '') + pela + (r.f < 1 ? ', com o prazo' : '') + (e.com > 0 ? ', com a comissão' : '') + '</div></div>';
+      h += '<div class="lim"><div class="t">Pode ir até ' + lanceTxt(r.lim, un, r.n) + '</div>' +
+        '<div class="s">' + (extra.length ? '= ' + extra.join(' · ') + ' · ' : '') + pela + '</div></div>';
     } else {
-      h += '<div class="aviso">Com essa comissão e esse prazo não dá para calcular o limite. Confira as condições do leilão.</div>';
+      h += '<div class="aviso">Não deu para calcular o limite. Confira a referência e o peso.</div>';
     }
     if (!r.temLance) {
       el.innerHTML = h + A.ver('empate', chip, 'Aguardando o lance', 'Digite o valor que o leiloeiro cantar.') + A.avisos(r.avisos);
@@ -98,23 +94,20 @@
     if (Math.abs(r.pct) < 0.05) { tipo = 'empate'; titulo = 'No limite'; sub = 'Igual ' + (masc ? 'ao ' : 'à ') + fonte + '.'; }
     else {
       tipo = r.compensa ? 'ganha' : 'perde';
-      titulo = r.compensa ? 'Compensa' : (compra ? 'Passou do limite' : 'Abaixo do mínimo');
+      titulo = r.compensa ? 'Compensa' : 'Passou do limite';
       sub = brl(dCab) + ' por cabeça ' + (r.dif < 0 ? 'abaixo' : 'acima') + ' ' + da + ' (' + nf(Math.abs(r.pct)) + '%)' +
         (r.q > 1 ? ' · ' + brl(dCab * r.q) + ' no lote' : '');
     }
     el.innerHTML = h + A.ver(tipo, chip, titulo, sub) + A.avisos(r.avisos);
     h = '<div class="linhas">';
-    h += lin('Lance', lanceTxt(e.lance, un, r.n));
-    if (un !== 'cab') h += lin('Valor por cabeça', brl(r.cabNominal));
-    if (r.f < 1) h += lin('À vista equivalente', brl(r.vistaCab) + ' por cabeça');
-    if (r.comCab > 0) h += lin('Comissão (' + A.nfx(e.com) + '%)', (compra ? '+' : '−') + brl(r.comCab));
-    h += lin(compra ? 'Custo final por cabeça' : 'Líquido por cabeça', brl(r.efetivoCab), 'forte');
+    h += lin('Lance', lanceTxt(e.lance, un, r.n) + (un === 'parc' ? '' : ' (à vista)'));
+    if (un !== 'cab') h += lin('Valor por cabeça', brl(r.efetivoCab), 'forte');
     if (isFinite(r.efetivoKg)) h += lin('Por kg', brl(r.efetivoKg));
     if (isFinite(r.efetivoArr)) h += lin('Por @', brl(r.efetivoArr));
     h += lin('Referência por cabeça', brl(r.refCab));
     if (r.refFonte === 'categoria' && isFinite(r.agioBoi)) h += lin('Ágio sobre a arroba do dia', pctS(r.agioBoi));
     if (r.q > 1) {
-      h += lin((compra ? 'Custo do lote' : 'Líquido do lote') + ' (' + A.cabTxt(r.q) + ')', brl(r.totalEfetivo), 'forte');
+      h += lin('Valor do lote (' + A.cabTxt(r.q) + ')', brl(r.totalEfetivo), 'forte');
       h += lin('Lote pela referência', brl(r.totalRef));
     }
     h += '</div>';
@@ -135,11 +128,13 @@
     var card = $('l-lista-card');
     if (!dados.lotes.length) { card.hidden = true; return; }
     card.hidden = false;
+    // listas antigas (de antes de dez/2026) podiam ser de venda ou ter comissão: continuam como foram guardadas
     var compra = (dados.lotes[0].papel || 'compra') !== 'venda', t = totais();
+    $('l-lista-tit').textContent = compra ? 'Lotes arrematados' : 'Lotes vendidos';
     var h = '<div class="linhas">';
     h += lin('Lotes', String(t.lotes), 'forte');
     h += lin('Cabeças', nf(t.cab, 0));
-    h += lin(compra ? 'Total (custo final)' : 'Total (líquido)', brl(t.efetivo), 'forte');
+    h += lin(compra ? 'Total' : 'Total (líquido)', brl(t.efetivo), 'forte');
     if (Math.abs(t.nominal - t.efetivo) > 0.004) h += lin('Total dos lances', brl(t.nominal));
     h += lin('Média por cabeça', brl(t.efetivo / t.cab));
     if (t.temArr && t.arr > 0) h += lin('Média por @', brl(t.efetivo / t.arr));
@@ -158,8 +153,8 @@
   function arrematar() {
     if (!ultimo || !ultimo.r.temLance) { A.toast('Digite o lance antes.'); return; }
     var e = ultimo.e, r = ultimo.r;
-    if (dados.lotes.length && (dados.lotes[0].papel || 'compra') !== e.papel) {
-      A.toast('A lista é de ' + (dados.lotes[0].papel === 'venda' ? 'vendas' : 'compras') + '. Para mudar, comece um novo leilão.');
+    if (dados.lotes.length && (dados.lotes[0].papel || 'compra') !== 'compra') {
+      A.toast('A lista guardada é de vendas. Toque em "Novo leilão" para começar a de compras.');
       return;
     }
     dados.lotes.push({
@@ -169,7 +164,7 @@
       totalNominal: r.totalNominal, totalEfetivo: r.totalEfetivo, totalRef: r.totalRef
     });
     salvar(); renderLista();
-    A.toast((e.papel === 'venda' ? 'Venda' : 'Compra') + ' guardada: ' + NOME[ultimo.c] + ', ' + A.cabTxt(r.q) + ', ' + brl(r.totalEfetivo) + '.');
+    A.toast('Compra guardada: ' + NOME[ultimo.c] + ', ' + A.cabTxt(r.q) + ', ' + brl(r.totalEfetivo) + '.');
     limparLote();
   }
   // limpa o lote para o próximo; se o nº do lote for número, já sugere o seguinte
@@ -199,12 +194,10 @@
   }
   function gerarPdf() {
     if (!dados.lotes.length) return;
-    var b = $('l-pdf'), orig = b.textContent, e = ler();
+    var b = $('l-pdf'), orig = b.textContent;
     b.disabled = true; b.textContent = 'Gerando PDF…';
     A.PDF.gerarLeilao({
-      nome: $('l-nome').value.trim(), data: A.hoje(), papel: dados.lotes[0].papel || 'compra', lotes: dados.lotes, totais: totais(),
-      cond: { com: e.com, pag: e.pag, nParc: e.nParc, dia1: e.dia1, interv: e.interv, juros: e.juros, rend: e.rend },
-      nomesCat: NOME, unidades: UN
+      data: A.hoje(), papel: dados.lotes[0].papel || 'compra', lotes: dados.lotes, totais: totais(), nomesCat: NOME, unidades: UN
     }).then(function (res) {
       pdfAtual = res; $('l-pdf-txt').textContent = 'PDF pronto: ' + res.nome + '.'; $('l-pdf-box').hidden = false;
       $('l-pdf-box').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -221,7 +214,7 @@
     $('l-compartilhar').addEventListener('click', compartilhar);
     $('l-novo').addEventListener('click', function () {
       A.doisToques('l-novo', this, 'Apagar a lista?', function () {
-        dados = { lotes: [] }; salvar(); pdfAtual = null; $('l-pdf-box').hidden = true; renderLista(); A.toast('Lista do leilão apagada. Referências e condições continuam.');
+        dados = { lotes: [] }; salvar(); pdfAtual = null; $('l-pdf-box').hidden = true; renderLista(); A.toast('Lista do leilão apagada. As referências continuam.');
       });
     });
     document.addEventListener('click', function (ev) {

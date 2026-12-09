@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Calculadora Produção</title>
-<meta name="description" content="Calculadora da Produção Consultoria Rural: compra, venda e leilão de gado (arroba, ágio, lucro, lance) e pesagem com PDF. Funciona sem internet.">
+<meta name="description" content="Calculadora da Produção Consultoria Rural: ágio pelo kg vivo, leilão de gado (lance e limite) e pesagem com PDF. Funciona sem internet.">
 <meta name="theme-color" content="#F6F3EC">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
@@ -148,13 +148,6 @@ table.tab th:first-child,table.tab td:first-child{text-align:left}
 .instalar p{margin:4px 0 0;font-size:14px;color:var(--mut)}
 .instalar .x{margin-left:auto;border:0;background:none;font-size:24px;line-height:1;color:var(--mut);padding:0 4px}
 .instalar .btn{margin-top:10px;width:100%}
-.barra{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));width:min(532px,calc(100% - 24px));border:0;border-radius:16px;padding:10px 56px 10px 16px;text-align:left;box-shadow:0 6px 24px rgba(31,42,18,.18);z-index:9;display:flex;flex-direction:column;gap:1px}
-.barra .bt{font:700 17px/1.25 var(--titulo)}
-.barra .bs{font-size:13px}
-.barra .bi{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.7);display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700}
-.barra.ganha{background:var(--ganha-bg);color:var(--ganha-tx)}
-.barra.perde{background:var(--perde-bg);color:var(--perde-tx)}
-.barra.empate{background:#fff;color:var(--tx)}
 .toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--tx);color:#fff;padding:10px 16px;border-radius:12px;font-size:14.5px;opacity:0;pointer-events:none;transition:.25s;z-index:20;max-width:calc(100% - 32px);text-align:center}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .faixa{position:sticky;top:0;z-index:15;background:var(--tx);color:#fff;padding:10px 14px;display:flex;gap:10px;align-items:center;font-size:14px}
@@ -195,7 +188,7 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:8px 16px 24px
 .res-leilao .lim .s{font-size:13.5px;color:var(--mut);margin-top:2px}
 .res-leilao .aviso{margin:0 0 10px}
 #res-leilao-det .linhas{margin-top:2px}
-#painel-leilao:not(.parcelado) .so-parc{display:none}
+#painel-leilao:not(.parcelado) .so-parc,#painel-leilao.parcelado .so-vista{display:none}
 .lote-ar{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px dashed var(--borda)}
 .lote-ar .d{flex:1;min-width:0;font-size:14px}
 .lote-ar .d b{display:block;font-size:15px}
@@ -213,7 +206,9 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:8px 16px 24px
 .editar.abate{margin-top:0}
 .editar.abate h3.sub{margin-top:0}
 .editar.abate .linhas{margin-top:10px}
-.kg-card label{font:700 16px var(--titulo)}
+.kg-card>label{font:700 16px var(--titulo)}
+.kg-card .seg{margin:0}
+.kg-card .seg button{min-height:44px}
 .agio-res{margin-top:14px}
 .agio-res:empty{display:none}
 .agio-res .ver{margin-bottom:6px}
@@ -248,124 +243,24 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:8px 16px 24px
   </section>
 
   <nav class="abas" role="tablist" aria-label="Telas">
-    <button type="button" role="tab" id="aba-compra" data-aba="compra" aria-controls="painel-compra">Compra</button>
-    <button type="button" role="tab" id="aba-venda" data-aba="venda" aria-controls="painel-venda">Venda</button>
+    <button type="button" role="tab" id="aba-agio" data-aba="agio" aria-controls="painel-agio">Ágio</button>
     <button type="button" role="tab" id="aba-leilao" data-aba="leilao" aria-controls="painel-leilao">Leilão</button>
     <button type="button" role="tab" id="aba-pesagem" data-aba="pesagem" aria-controls="painel-pesagem">Pesagem</button>
   </nav>
 
-  <!-- ===================== COMPRA ===================== -->
-  <section id="painel-compra" class="painel" role="tabpanel" aria-labelledby="aba-compra">
+  <!-- ===================== ÁGIO ===================== -->
+  <section id="painel-agio" class="painel" role="tabpanel" aria-labelledby="aba-agio">
     <div class="card kg-card">
-      <label for="c-kg">Preço do kg vivo</label>
-      <div class="campo grande"><span class="pre">R$</span><input id="c-kg" inputmode="decimal" autocomplete="off" placeholder="0,00"><span class="suf">por kg</span></div>
-      <div class="agio-res" id="agio-compra" aria-live="polite"></div>
+      <label for="ag-kg">Preço do kg vivo</label>
+      <div class="campo grande"><span class="pre">R$</span><input id="ag-kg" inputmode="decimal" autocomplete="off" placeholder="0,00"><span class="suf">por kg</span></div>
+      <div class="grade">
+        <div class="f"><label for="ag-ref">Ágio de referência</label><div class="campo"><input id="ag-ref" inputmode="decimal" autocomplete="off" placeholder="Ex.: 40"><span class="suf">%</span></div></div>
+        <div class="f"><label id="ag-papel-rot">Você está</label><div class="seg" role="group" aria-labelledby="ag-papel-rot" data-un="ag-papel"><button type="button" data-v="compra">Comprando</button><button type="button" data-v="venda">Vendendo</button></div></div>
+      </div>
+      <p class="dica">Referência: o ágio do mercado para a categoria e o peso (Scot, Imea, leilões da região). Fica salva.</p>
+      <div class="agio-res" id="agio-res" aria-live="polite"></div>
     </div>
-    <div class="acoes"><button type="button" class="btn" data-compartilhar="compra">Compartilhar</button><button type="button" class="btn sec" data-limpar="compra">Limpar</button></div>
-    <details class="card dados extra" id="d-c-calc">
-      <summary>Por cabeça e no lote <small>peso, frete e prazo</small></summary>
-      <div class="grade">
-        <div class="f"><label for="c-qtd">Cabeças</label><div class="campo"><input id="c-qtd" inputmode="numeric" autocomplete="off" placeholder="1"></div></div>
-        <div class="f"><label for="c-rend">Rendimento</label><div class="campo"><input id="c-rend" inputmode="decimal" autocomplete="off" placeholder="50"><span class="suf">%</span></div></div>
-      </div>
-      <div class="f">
-        <label for="c-peso">Peso médio por cabeça</label>
-        <div class="seg" role="group" aria-label="Unidade do peso" data-un="c-pesoUn"><button type="button" data-v="kg">kg vivo</button><button type="button" data-v="arr">@ por cabeça</button></div>
-        <div class="campo"><input id="c-peso" inputmode="decimal" autocomplete="off" data-un="c-pesoUn" data-ph-kg="Ex.: 360" data-ph-arr="Ex.: 12"><span class="suf" data-suf="c-pesoUn" data-mapa="peso"></span></div>
-      </div>
-      <div class="f">
-        <label for="c-preco">Preço pedido</label>
-        <div class="seg" role="group" aria-label="Unidade do preço" data-un="c-precoUn"><button type="button" data-v="arr">por @</button><button type="button" data-v="cab">por cabeça</button><button type="button" data-v="kg">por kg</button></div>
-        <div class="campo"><span class="pre">R$</span><input id="c-preco" data-auto="c-precoUn" inputmode="decimal" autocomplete="off" data-un="c-precoUn" data-ph-arr="Ex.: 320,00" data-ph-cab="Ex.: 3.900,00" data-ph-kg="Ex.: 10,50"><span class="suf" data-suf="c-precoUn" data-mapa="preco"></span></div>
-      </div>
-      <details class="opc" id="d-c-extras">
-        <summary>Frete, comissão e prazo <span class="tag">opcional</span></summary>
-        <div class="grade">
-          <div class="f"><label for="c-frete">Frete do lote</label><div class="campo"><span class="pre">R$</span><input id="c-frete" inputmode="decimal" autocomplete="off" placeholder="total"></div></div>
-          <div class="f"><label for="c-com">Comissão</label><div class="campo"><input id="c-com" inputmode="decimal" autocomplete="off" placeholder="0"><span class="suf">%</span></div></div>
-          <div class="f"><label for="c-prazo">Prazo para pagar</label><div class="campo"><input id="c-prazo" inputmode="numeric" autocomplete="off" placeholder="0"><span class="suf">dias</span></div></div>
-          <div class="f"><label for="c-juros">Juros ao mês</label><div class="campo"><input id="c-juros" inputmode="decimal" autocomplete="off" placeholder="Ex.: 1,0"><span class="suf">%</span></div></div>
-        </div>
-        <p class="dica">Com prazo e juros, o preço é trazido para à vista antes de comparar com a arroba do dia.</p>
-      </details>
-      <div class="res-extra" id="res-compra" aria-live="polite"></div>
-    </details>
-    <details class="card dados extra" id="d-proj">
-      <summary>Vale a pena engordar?</summary>
-      <div class="f">
-        <label for="p-peso">Peso na venda</label>
-        <div class="seg" role="group" aria-label="Unidade do peso na venda" data-un="p-pesoUn"><button type="button" data-v="kg">kg vivo</button><button type="button" data-v="arr">@ por cabeça</button></div>
-        <div class="campo"><input id="p-peso" inputmode="decimal" autocomplete="off" data-un="p-pesoUn" data-ph-kg="Ex.: 540" data-ph-arr="Ex.: 19,5"><span class="suf" data-suf="p-pesoUn" data-mapa="peso"></span></div>
-      </div>
-      <div class="grade">
-        <div class="f"><label for="p-rend">Rendimento na venda</label><div class="campo"><input id="p-rend" inputmode="decimal" autocomplete="off" placeholder="52"><span class="suf">%</span></div></div>
-        <div class="f"><label for="p-arroba">Arroba na venda</label><div class="campo"><span class="pre">R$</span><input id="p-arroba" inputmode="decimal" autocomplete="off" placeholder="a do dia"></div></div>
-      </div>
-      <div class="f">
-        <label for="p-tempo">Tempo até a venda</label>
-        <div class="seg" role="group" aria-label="Unidade do tempo" data-un="p-tempoUn"><button type="button" data-v="mes">meses</button><button type="button" data-v="dia">dias</button></div>
-        <div class="campo"><input id="p-tempo" inputmode="decimal" autocomplete="off" data-un="p-tempoUn" data-ph-mes="Ex.: 12" data-ph-dia="Ex.: 100"><span class="suf" data-suf="p-tempoUn" data-mapa="tempo"></span></div>
-      </div>
-      <div class="f">
-        <label for="p-custo">Custo por cabeça</label>
-        <div class="campo"><span class="pre">R$</span><input id="p-custo" inputmode="decimal" autocomplete="off" data-un="p-tempoUn" data-ph-mes="Ex.: 120,00" data-ph-dia="Ex.: 15,00"><span class="suf" data-suf="p-tempoUn" data-mapa="custo"></span></div>
-        <p class="dica">Pasto, sal, ração, vacinas, mão de obra.</p>
-      </div>
-      <div class="grade">
-        <div class="f"><label for="p-desc">Descontos na venda</label><div class="campo"><input id="p-desc" inputmode="decimal" autocomplete="off" placeholder="0"><span class="suf">%</span></div></div>
-        <div class="f"><label for="p-mort">Mortalidade</label><div class="campo"><input id="p-mort" inputmode="decimal" autocomplete="off" placeholder="0"><span class="suf">%</span></div></div>
-      </div>
-      <p class="dica">Descontos: Funrural, comissão etc. Confira os percentuais com o contador.</p>
-      <div class="res-extra" id="res-proj" aria-live="polite"></div>
-    </details>
-  </section>
-
-  <!-- ===================== VENDA ===================== -->
-  <section id="painel-venda" class="painel" role="tabpanel" aria-labelledby="aba-venda" hidden>
-    <div class="card kg-card">
-      <label for="v-kg">Preço do kg vivo</label>
-      <div class="campo grande"><span class="pre">R$</span><input id="v-kg" inputmode="decimal" autocomplete="off" placeholder="0,00"><span class="suf">por kg</span></div>
-      <div class="agio-res" id="agio-venda" aria-live="polite"></div>
-    </div>
-    <div class="acoes"><button type="button" class="btn" data-compartilhar="venda">Compartilhar</button><button type="button" class="btn sec" data-limpar="venda">Limpar</button></div>
-    <details class="card dados extra" id="d-v-calc">
-      <summary>Por cabeça e no lote <small>peso, descontos, frete e prazo</small></summary>
-      <div class="grade">
-        <div class="f"><label for="v-qtd">Cabeças</label><div class="campo"><input id="v-qtd" inputmode="numeric" autocomplete="off" placeholder="1"></div></div>
-        <div class="f"><label for="v-rend">Rendimento</label><div class="campo"><input id="v-rend" inputmode="decimal" autocomplete="off" placeholder="52"><span class="suf">%</span></div></div>
-      </div>
-      <div class="f">
-        <label for="v-peso">Peso médio por cabeça</label>
-        <div class="seg" role="group" aria-label="Unidade do peso" data-un="v-pesoUn"><button type="button" data-v="kg">kg vivo</button><button type="button" data-v="arr">@ por cabeça</button></div>
-        <div class="campo"><input id="v-peso" inputmode="decimal" autocomplete="off" data-un="v-pesoUn" data-ph-kg="Ex.: 540" data-ph-arr="Ex.: 19,5"><span class="suf" data-suf="v-pesoUn" data-mapa="peso"></span></div>
-      </div>
-      <div class="f">
-        <label for="v-preco">Preço oferecido</label>
-        <div class="seg" role="group" aria-label="Unidade do preço" data-un="v-precoUn"><button type="button" data-v="arr">por @</button><button type="button" data-v="cab">por cabeça</button><button type="button" data-v="kg">por kg</button></div>
-        <div class="campo"><span class="pre">R$</span><input id="v-preco" data-auto="v-precoUn" inputmode="decimal" autocomplete="off" data-un="v-precoUn" data-ph-arr="Ex.: 315,00" data-ph-cab="Ex.: 6.100,00" data-ph-kg="Ex.: 11,30"><span class="suf" data-suf="v-precoUn" data-mapa="preco"></span></div>
-      </div>
-      <details class="opc" id="d-v-extras">
-        <summary>Descontos, frete e prazo <span class="tag">opcional</span></summary>
-        <div class="grade">
-          <div class="f"><label for="v-desc">Descontos</label><div class="campo"><input id="v-desc" inputmode="decimal" autocomplete="off" placeholder="0"><span class="suf">%</span></div></div>
-          <div class="f"><label for="v-com">Comissão</label><div class="campo"><input id="v-com" inputmode="decimal" autocomplete="off" placeholder="0"><span class="suf">%</span></div></div>
-          <div class="f"><label for="v-frete">Frete do lote</label><div class="campo"><span class="pre">R$</span><input id="v-frete" inputmode="decimal" autocomplete="off" placeholder="total"></div></div>
-          <div class="f"><label for="v-prazo">Prazo para receber</label><div class="campo"><input id="v-prazo" inputmode="numeric" autocomplete="off" placeholder="0"><span class="suf">dias</span></div></div>
-          <div class="f"><label for="v-juros">Juros ao mês</label><div class="campo"><input id="v-juros" inputmode="decimal" autocomplete="off" placeholder="Ex.: 1,0"><span class="suf">%</span></div></div>
-        </div>
-        <p class="dica">Descontos: Funrural, Senar etc. Confira os percentuais com o contador. Com prazo e juros, o valor é trazido para à vista antes de comparar.</p>
-      </details>
-      <div class="res-extra" id="res-venda" aria-live="polite"></div>
-    </details>
-    <details class="card dados extra" id="d-v-custo">
-      <summary>Quanto custou esse gado?</summary>
-      <div class="grade">
-        <div class="f"><label for="v-pago">Pagou por cabeça</label><div class="campo"><span class="pre">R$</span><input id="v-pago" inputmode="decimal" autocomplete="off" placeholder="Ex.: 3.900"></div></div>
-        <div class="f"><label for="v-gastos">Gastos por cabeça</label><div class="campo"><span class="pre">R$</span><input id="v-gastos" inputmode="decimal" autocomplete="off" placeholder="Ex.: 1.440"></div></div>
-      </div>
-      <p class="dica">Pagou: com frete e comissão da compra. Gastos: pasto, sal, ração, vacinas e mão de obra até a venda.</p>
-      <div class="res-extra" id="res-lucro" aria-live="polite"></div>
-    </details>
+    <div class="acoes"><button type="button" class="btn" id="ag-compartilhar">Compartilhar</button></div>
   </section>
 
   <!-- ===================== LEILÃO ===================== -->
@@ -384,24 +279,6 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:8px 16px 24px
         <label for="lr-matriz">Matriz</label><div class="campo"><span class="pre">R$</span><input id="lr-matriz" data-auto="lr-matrizUn" inputmode="decimal" autocomplete="off" placeholder="—"></div><div class="seg mini" role="group" aria-label="Unidade da referência da matriz" data-un="lr-matrizUn"><button type="button" data-v="arr">@</button><button type="button" data-v="cab">cab.</button><button type="button" data-v="kg">kg</button></div>
       </div>
     </details>
-    <details class="card dados" id="d-l-cond">
-      <summary>Condições <small id="l-cond-resumo"></small></summary>
-      <div class="f"><label>Você está</label><div class="seg" role="group" aria-label="Comprando ou vendendo" data-un="l-papel"><button type="button" data-v="compra">Comprando</button><button type="button" data-v="venda">Vendendo</button></div></div>
-      <div class="grade">
-        <div class="f"><label for="l-nome">Leilão</label><div class="campo"><input id="l-nome" autocomplete="off" placeholder="Nome do leilão"></div></div>
-        <div class="f"><label for="l-com">Comissão</label><div class="campo"><input id="l-com" inputmode="decimal" autocomplete="off" placeholder="0"><span class="suf">%</span></div></div>
-      </div>
-      <div class="f"><label>Pagamento</label><div class="seg" role="group" aria-label="Pagamento" data-un="l-pag"><button type="button" data-v="vista">À vista</button><button type="button" data-v="parc">Parcelado</button></div></div>
-      <div class="grade">
-        <div class="f"><label for="l-nparc">Nº de parcelas</label><div class="campo"><input id="l-nparc" inputmode="numeric" autocomplete="off" placeholder="30"></div></div>
-        <div class="f so-parc"><label for="l-juros">Juros ao mês</label><div class="campo"><input id="l-juros" inputmode="decimal" autocomplete="off" placeholder="Ex.: 1,0"><span class="suf">%</span></div></div>
-        <div class="f so-parc"><label for="l-dia1">1ª parcela em</label><div class="campo"><input id="l-dia1" inputmode="numeric" autocomplete="off" placeholder="30"><span class="suf">dias</span></div></div>
-        <div class="f so-parc"><label for="l-interv">Uma a cada</label><div class="campo"><input id="l-interv" inputmode="numeric" autocomplete="off" placeholder="30"><span class="suf">dias</span></div></div>
-      </div>
-      <p class="dica">Lance por parcela: valor por cabeça = parcela × nº de parcelas. Parcelado com juros: as parcelas são trazidas para à vista antes de comparar.</p>
-      <div class="f"><label for="l-rend">Rendimento para calcular a @</label><div class="campo"><input id="l-rend" inputmode="decimal" autocomplete="off" placeholder="50"><span class="suf">%</span></div><p class="dica">No leilão se usa 50% (peso ÷ 30).</p></div>
-    </details>
-
     <div class="card">
       <h2>Lote</h2>
       <div class="seg cats" role="group" aria-label="Categoria do lote" data-un="l-cat">
@@ -417,6 +294,12 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:8px 16px 24px
       <div class="f">
         <label>Lance cantado por</label>
         <div class="seg" role="group" aria-label="Lance cantado por" data-un="l-lanceUn"><button type="button" data-v="cab">cabeça</button><button type="button" data-v="parc">parcela</button><button type="button" data-v="kg">kg</button><button type="button" data-v="arr">@</button></div>
+        <p class="dica so-vista">Cabeça, kg ou @: à vista.</p>
+      </div>
+      <div class="f so-parc">
+        <label for="l-parcelas">Quantas parcelas?</label>
+        <div class="campo"><input id="l-parcelas" inputmode="numeric" autocomplete="off" placeholder="Ex.: 30"><span class="suf">parcelas</span></div>
+        <p class="dica">Valor por cabeça = parcela × nº de parcelas.</p>
       </div>
       <!-- limite e resultado ficam ACIMA do campo do lance: com o teclado aberto, continuam à vista -->
       <div class="res-leilao" id="res-leilao" aria-live="polite"></div>
@@ -498,18 +381,14 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:8px 16px 24px
     <ul>
       <li><b>Arroba (@)</b> = 15 kg de carcaça. Arrobas por cabeça = peso vivo × rendimento ÷ 15. Na reposição, com 50%, é o mesmo que peso ÷ 30.</li>
       <li><b>Rendimento de carcaça:</b> na reposição se usa 50% (peso ÷ 30); boi gordo costuma ficar entre 52% e 55%; vaca, um pouco menos.</li>
-      <li><b>Valor pela arroba do dia</b> = arrobas por cabeça × arroba do dia.</li>
       <li><b>Ágio</b> = preço por @ ÷ arroba do dia − 1. Positivo: acima da arroba do dia. Negativo (deságio): abaixo.</li>
-      <li><b>Ágio pelo kg vivo:</b> na Compra e na Venda bastam o preço do kg vivo e a arroba do dia. @ = preço do kg × 30 (rendimento de 50%, como na reposição); ágio = @ ÷ arroba do dia. Ex.: R$ 14,00 × 30 = R$ 420,00; R$ 420,00 ÷ R$ 320,00 = 1,3125, ou seja, ágio de 31,25%. Peso, cabeças, frete e prazo ficam no quadro "Por cabeça e no lote" (opcional).</li>
-      <li><b>Compra:</b> pagar acima da arroba do dia é perder; abaixo, ganhar. <b>Venda:</b> o contrário.</li>
-      <li><b>Valor do animal:</b> no lugar da arroba do dia dá para digitar o valor de mercado do animal, por cabeça (de R$ 1.000 para cima o app entende que é por cabeça). A Compra e a Venda passam a comparar com ele: ágio = preço ÷ valor do animal − 1.</li>
-      <li><b>Unidade do preço:</b> o app reconhece pelo valor digitado: abaixo de R$ 100 é por kg vivo, de R$ 100 a R$ 999 é por @ e de R$ 1.000 para cima é por cabeça. Se você tocar na unidade, vale a sua escolha.</li>
-      <li><b>Prazo:</b> o valor a prazo é trazido para à vista: valor ÷ (1 + juros ao mês) elevado a (dias ÷ 30).</li>
-      <li><b>Projeção:</b> lucro = venda prevista − descontos − mortalidade − custo da compra (com frete e comissão) − custo por cabeça × tempo. O preço máximo é o que deixa o lucro em zero.</li>
-      <li><b>Lucro da venda:</b> líquido recebido − quanto pagou − gastos. O preço mínimo é o que deixa o lucro em zero.</li>
-      <li><b>Leilão:</b> o lance vira valor por cabeça (parcela × nº de parcelas, kg × peso, ou @ × arrobas). Parcelado com juros: cada parcela é trazida para à vista. A comissão (sobre o valor do lance) soma no custo de quem compra e sai do líquido de quem vende. Compara com a referência da categoria (por @, cabeça ou kg); sem referência, com a arroba do dia. O limite é o lance que empata com a referência.</li>
+      <li><b>Ágio pelo kg vivo:</b> bastam o preço do kg vivo e a arroba do dia, na compra ou na venda. Valor da @ = preço do kg × 30 (rendimento de 50%, como na reposição); ágio = valor da @ ÷ arroba do dia. Ex.: R$ 14,00 × 30 = R$ 420,00; R$ 420,00 ÷ R$ 320,00 = 1,3125, ou seja, ágio de 31,25%.</li>
+      <li><b>Bom ou ruim:</b> com o ágio de referência (o do mercado para a categoria e o peso), o app compara. Comprando, ágio abaixo da referência é bom; vendendo, acima é bom. A referência também vira preço: ágio de 40% com a arroba a R$ 320,00 = R$ 448,00 por @ = R$ 14,93 por kg.</li>
+      <li><b>Valor do animal:</b> no lugar da arroba do dia dá para digitar o valor do animal, por cabeça (de R$ 1.000 para cima o app entende que é por cabeça). O leilão compara com ele as categorias sem referência; o ágio e a pesagem usam a arroba do dia.</li>
+      <li><b>Referências do leilão:</b> o app reconhece a unidade pelo valor digitado: abaixo de R$ 100 é por kg vivo, de R$ 100 a R$ 999 é por @ e de R$ 1.000 para cima é por cabeça. Se você tocar na unidade, vale a sua escolha.</li>
+      <li><b>Leilão:</b> o lance cantado por cabeça, por kg (× peso) ou por @ (× arrobas, peso ÷ 30) é à vista. Por parcela, o app pergunta quantas parcelas são e o valor por cabeça é a parcela × o nº de parcelas. Compara com a referência da categoria (por @, cabeça ou kg); sem referência, com a arroba do dia (ou o valor do animal). O limite é o lance que empata com a referência.</li>
       <li><b>Faixas de peso (leilão):</b> bezerro até 9 @ (270 kg), garrote de 9 a 11 @, boi acima de 11 @; bezerra até 8 @ (240 kg), novilha de 8 a 11 @, vaca acima de 11 @ (@ = peso ÷ 30). Base: categorias da Scot Consultoria (bezerro de desmama 6 a 6,5 @ e de ano 8 @, garrote 10 @, boi magro 12,5 @; bezerra de desmama 6 @ e de ano 7 @, novilha 9 @, vaca magra 11 @). O aviso só aparece quando o peso passa mais de 1 @ da faixa.</li>
-      <li><b>Pesagem:</b> peso em @ = kg × rendimento ÷ 15. Valor = arrobas × arroba do dia (se preenchida). Mesmas contas da planilha de embarque. Nos dados da pesagem, escolha se os animais são separados por lote (a pasto) ou por baia (confinamento). Lote e raça continuam preenchidos de um animal para o outro; para trocar a raça, toque no botão dela. Com mais de uma raça, o resumo e o PDF mostram a média de cada uma.</li>
+      <li><b>Pesagem:</b> peso em @ = kg × rendimento ÷ 15. Valor = arrobas × arroba do dia (se preenchida). Mesmas contas da planilha de embarque. Nos dados da pesagem, escolha se os animais são separados por lote (a pasto) ou por baia (confinamento). Lote e raça continuam preenchidos de um animal para o outro; para trocar a raça, toque no botão dela. Com mais de uma raça, o resumo e o PDF mostram a média de cada uma. "Nova pesagem" deixa tudo em branco para a próxima; as finalizadas continuam salvas no fim da tela.</li>
       <li><b>Abate:</b> nas pesagens finalizadas, toque em "Lançar resultado do abate" e digite o peso de carcaça do romaneio (total do lote), o valor da @ vendida e a bonificação. Rendimento de carcaça = peso de carcaça ÷ peso vivo pesado na fazenda. Valor = @ de carcaça × valor da @ + bonificação.</li>
     </ul>
     <p>Use a arroba do dia na <b>mesma base</b> da proposta: à vista ou a prazo, com ou sem Funrural. Os resultados são estimativas para apoiar a decisão.</p>
@@ -517,7 +396,6 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:8px 16px 24px
   <footer id="rodape">Produção Consultoria Rural</footer>
 </main>
 
-<button type="button" class="barra" id="barra" hidden><span class="bt" id="barra-t"></span><span class="bs" id="barra-s"></span><span class="bi" aria-hidden="true">↓</span></button>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="config.js"></script>

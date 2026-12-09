@@ -1,5 +1,5 @@
 /* Base do aplicativo: dados salvos no celular, abas, arroba do dia, instalação, atualização automática e avisos.
-   As telas ficam em calc.js (compra e venda), leilao.js e pesagem.js; as contas em contas.js. */
+   As telas ficam em calc.js (ágio), leilao.js e pesagem.js; as contas em contas.js. */
 (function () {
   'use strict';
 
@@ -7,21 +7,17 @@
   var COMPILADO = '__COMPILADO__'; // data e hora da montagem
   var CHAVE = 'calcProducao.v1';
   var PADRAO = {
-    aba: 'compra',
-    campos: { 'c-rend': '50', 'v-rend': '52', 'p-rend': '52', 'l-rend': '50', 'l-nparc': '30', 'l-dia1': '30', 'l-interv': '30' },
+    aba: 'agio',
+    campos: {},
     un: {
-      'c-pesoUn': 'kg', 'c-precoUn': 'arr', 'v-pesoUn': 'kg', 'v-precoUn': 'arr', 'p-pesoUn': 'kg', 'p-tempoUn': 'mes',
-      'l-cat': 'bezerro', 'l-lanceUn': 'cab', 'l-papel': 'compra', 'l-pag': 'vista',
+      'ag-papel': 'compra',
+      'l-cat': 'bezerro', 'l-lanceUn': 'cab',
       'lr-bezerroUn': 'arr', 'lr-bezerraUn': 'arr', 'lr-garroteUn': 'arr', 'lr-novilhaUn': 'arr',
       'lr-boiUn': 'arr', 'lr-vacaUn': 'arr', 'lr-touroUn': 'cab', 'lr-matrizUn': 'cab'
     }
   };
-  var ABAS = ['compra', 'venda', 'leilao', 'pesagem'];
-  var SUF = {
-    peso: { kg: 'kg', arr: '@' }, preco: { arr: 'por @', cab: 'por cab.', kg: 'por kg' },
-    tempo: { mes: 'meses', dia: 'dias' }, custo: { mes: 'por mês', dia: 'por dia' },
-    lance: { cab: 'por cab.', parc: 'por parcela', kg: 'por kg', arr: 'por @' }
-  };
+  var ABAS = ['agio', 'leilao', 'pesagem'];
+  var SUF = { lance: { cab: 'por cab.', parc: 'por parcela', kg: 'por kg', arr: 'por @' } };
 
   function $(id) { return document.getElementById(id); }
   function ler(k, padrao) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : padrao; } catch (e) { return padrao; } }
@@ -33,6 +29,12 @@
   est.un = Object.assign({}, PADRAO.un, est.un || {});
   est.abertos = est.abertos || {};
   est.unManual = est.unManual || {}; // unidades escolhidas à mão (aí o app não troca sozinho)
+  // telas que saíram em dez/2026: Compra e Venda (viraram a aba Ágio) e as condições do leilão (comissão, juros, prazo...)
+  [est.campos, est.un, est.unManual, est.abertos].forEach(function (o) {
+    Object.keys(o).forEach(function (k) {
+      if (/^(c|v|p|d-c|d-v)-/.test(k) || ['l-rend', 'l-nparc', 'l-dia1', 'l-interv', 'l-juros', 'l-com', 'l-nome', 'l-papel', 'l-pag', 'd-l-cond'].indexOf(k) >= 0) delete o[k];
+    });
+  });
   if (ABAS.indexOf(est.aba) < 0) est.aba = PADRAO.aba;
   var avisouFalhaGravar = false;
   function salvar() {
@@ -150,7 +152,7 @@
     $('arroba-suf').textContent = cab ? 'por cabeça' : 'por @';
     el.className = 'dica';
     if (!(b.valor > 0) || !est.arrobaQuando) { el.textContent = 'Boi gordo (R$ por @) ou valor do animal (R$ por cabeça).'; return; }
-    var d = new Date(est.arrobaQuando), agora = new Date(), antes = cab ? 'Compra e Venda comparam por cabeça. ' : '';
+    var d = new Date(est.arrobaQuando), agora = new Date(), antes = cab ? 'O leilão compara por cabeça. ' : '';
     if (d.toDateString() === agora.toDateString()) {
       el.textContent = antes + (cab ? 'Preenchido' : 'Atualizada') + ' hoje às ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + '.';
     } else {
@@ -161,7 +163,7 @@
 
   /* ---------- abas ---------- */
   function trocarAba(aba, inicio) {
-    est.aba = ABAS.indexOf(aba) >= 0 ? aba : 'compra';
+    est.aba = ABAS.indexOf(aba) >= 0 ? aba : 'agio';
     ABAS.forEach(function (a) {
       var on = a === est.aba, b = $('aba-' + a);
       b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1;

@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Calculadora Produção",
   "short_name": "Calc Produção",
-  "description": "Compra, venda e leilão de gado (arroba, ágio, lucro, lance) e pesagem com PDF. Produção Consultoria Rural. Funciona sem internet.",
+  "description": "Ágio pelo kg vivo, leilão de gado (lance e limite) e pesagem com PDF. Produção Consultoria Rural. Funciona sem internet.",
   "lang": "pt-BR",
   "start_url": "./index.html",
   "scope": "./",
