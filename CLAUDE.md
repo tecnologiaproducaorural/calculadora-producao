@@ -29,6 +29,8 @@ Se algo falhar, corrigir antes de publicar. Conta nova: teste novo em `testes/co
   (abas Pesagens e Animais). O endereço do receptor fica em `config.js` (`envioUrl`); vazio = envio desligado.
   O receptor é testado com um Drive de mentira em `testes/receptor.test.js`. Mudou o receptor? O Gustavo precisa
   colar o código novo no Apps Script e fazer "Implantar > Gerenciar implantações > editar > Nova versão".
+  Colunas novas da planilha entram sempre no fim; numa planilha antiga, os títulos são completados sozinhos
+  (`cabecalho_`). Receptor antigo ignora campos novos do app (raça, separado por): nada quebra até a nova versão.
   Pesagem não enviada aparece num aviso no alto da tela, com o botão "Enviar agora". O app tenta de novo ao abrir, ao
   voltar a internet e a cada 5 minutos com ele aberto. Cada pedido de envio tem um número de versão (`v`), para uma
   resposta atrasada da versão velha não marcar como enviada uma pesagem finalizada de novo.
@@ -57,7 +59,12 @@ Se algo falhar, corrigir antes de publicar. Conta nova: teste novo em `testes/co
 - Pesagem: mesmas contas da planilha "Pesagem_Embarque" (aba Resumo): @ = kg × rendimento ÷ 15; valor = @ × arroba.
   O PDF termina com uma linha só, "Pesado e revisado por <técnico>." (nome preenchido nos dados da pesagem). Sem linhas
   de assinatura e sem assinatura do motorista (pedido do Gustavo, 08/12/2026).
-- Pesagem grande (até 1.000 animais): a lista mostra os últimos 30, com busca (nº, brinco, lote ou observação) e
+- Pesagem a pasto separa por lote; no confinamento, por baia (`pz.separar`: 'lote' ou 'baia', escolhido nos dados da
+  pesagem; `Contas.nomeGrupo` dá os textos). É o mesmo campo (`animal.lote`): só mudam os nomes na tela, no PDF ("POR
+  BAIA") e no envio. Raça (`animal.raca`): texto livre com sugestões, continua preenchida como o lote; "nelore" e
+  "Nelore" contam juntas (`Contas.chaveRaca`). O PDF mostra a coluna Raça só quando alguma foi escrita, e a tabela
+  "POR RAÇA" quando há mais de uma (pedido do Gustavo, 08/12/2026). Pesagens antigas abrem por lote e sem raça.
+- Pesagem grande (até 1.000 animais): a lista mostra os últimos 30, com busca (nº, brinco, raça, lote ou observação) e
   "Mostrar todos". Histórico: no máximo 60 pesagens e 1,5 milhão de caracteres; para abrir espaço sai a mais antiga
   JÁ ENVIADA. Pesagem não enviada nunca sai sozinha do histórico.
 - Leilão (`Contas.leilao`): o lance (por cabeça, parcela, kg ou @) vira valor por cabeça. Parcelado com juros: média

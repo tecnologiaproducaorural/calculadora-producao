@@ -1,6 +1,7 @@
 /* PDFs da pesagem e do leilão, feitos no próprio celular (funciona sem internet) com a biblioteca jsPDF.
-   Logo: só a da Produção. Pesagem: mesmo conteúdo da planilha "Pesagem_Embarque" (dados, resumo geral, por lote e
-   pesagem individual) e, no fim, "Pesado e revisado por <técnico>.". Leilão: lotes arrematados ou vendidos, com total. */
+   Logo: só a da Produção. Pesagem: mesmo conteúdo da planilha "Pesagem_Embarque" (dados, resumo geral, por lote ou por
+   baia, por raça quando há mais de uma, e pesagem individual) e, no fim, "Pesado e revisado por <técnico>.".
+   Leilão: lotes arrematados ou vendidos, com total. */
 (function () {
   'use strict';
   var A = window.App;
@@ -110,39 +111,52 @@
         columnStyles: { 0: { fillColor: CREME, fontStyle: 'bold', cellWidth: 46 }, 1: { halign: 'right' }, 2: { fillColor: CREME, fontStyle: 'bold', cellWidth: 52 }, 3: { halign: 'right' } }
       })) + 6;
 
-      // por lote
-      var temLote = r.lotes.some(function (l) { return l.chave; });
-      if (temLote) {
-        y = titulo('POR LOTE', y);
-        var head = ['Lote', 'Cabeças', 'Peso total (kg)', 'Média (kg)', 'Média (@)'].concat(temValor ? ['Valor (R$)'] : []);
-        var corpo = r.lotes.map(function (l) {
-          return [l.chave ? l.lote : 'Sem lote informado', String(l.cab), nf(l.kgTot, 1), nf(l.mediaKg, 1), nf(l.mediaArr)].concat(temValor ? [brl(l.valor)] : []);
+      // por lote (a pasto) ou por baia (confinamento); por raça quando há mais de uma
+      var g = Contas.nomeGrupo(p.separar), comRaca = r.temRaca;
+      function porGrupo(tit, cab1, grupos, nomeDe, racasDe) {
+        y = titulo(tit, y);
+        var nEsq = racasDe ? 2 : 1;
+        var head = [cab1].concat(racasDe ? ['Raça'] : [], ['Cabeças', 'Peso total (kg)', 'Média (kg)', 'Média (@)'], temValor ? ['Valor (R$)'] : []);
+        var corpo = grupos.map(function (l) {
+          return [nomeDe(l)].concat(racasDe ? [racasDe(l)] : [], [String(l.cab), nf(l.kgTot, 1), nf(l.mediaKg, 1), nf(l.mediaArr)], temValor ? [brl(l.valor)] : []);
         });
-        var pe = ['Total', String(r.cab), nf(r.kgTot, 1), nf(r.mediaKg, 1), nf(r.mediaArr)].concat(temValor ? [brl(r.valorTot)] : []);
-        var cs = {}; for (var i = 1; i < head.length; i++) cs[i] = { halign: 'right' };
+        var pe = ['Total'].concat(racasDe ? [''] : [], [String(r.cab), nf(r.kgTot, 1), nf(r.mediaKg, 1), nf(r.mediaArr)], temValor ? [brl(r.valorTot)] : []);
+        var cs = {}; for (var i = nEsq; i < head.length; i++) cs[i] = { halign: 'right' };
         y = tabela(doc, Object.assign({}, base, {
           startY: y, head: [head], body: corpo, foot: [pe], columnStyles: cs, showFoot: 'lastPage',
           footStyles: { fillColor: CREME, textColor: ESCURO, fontStyle: 'bold' },
           headStyles: Object.assign({}, base.headStyles, { halign: 'right' }),
-          didParseCell: function (d) { d.cell.styles.halign = d.column.index === 0 ? 'left' : 'right'; }
+          didParseCell: function (d) { d.cell.styles.halign = d.column.index < nEsq ? 'left' : 'right'; }
         })) + 6;
       }
+      if (r.lotes.some(function (l) { return l.chave; })) {
+        porGrupo('POR ' + g.Nome.toUpperCase(), g.Nome, r.lotes, function (l) { return l.chave ? l.lote : 'Sem ' + g.nome + ' ' + g.informado; },
+          comRaca ? function (l) { return l.racas.join(', ') || '-'; } : null);
+      }
+      if (comRaca && r.racas.length > 1) {
+        porGrupo('POR RAÇA', 'Raça', r.racas, function (x) { return x.chave ? x.raca : 'Sem raça informada'; }, null);
+      }
 
-      // pesagem individual
+      // pesagem individual (coluna Raça só quando alguma raça foi escrita)
       y = titulo('PESAGEM INDIVIDUAL', y);
-      var rr = r.rend;
+      var rr = r.rend, iKg = comRaca ? 4 : 3;
       var linhas = p.animais.map(function (a) {
-        return [String(a.n), txt(a.lote), txt(a.brinco), nf(a.peso, 1), isFinite(rr) ? nf(a.peso * rr / 100 / 15) : '-', a.obs || ''];
+        return [String(a.n), txt(a.lote)].concat(comRaca ? [txt(a.raca)] : [], [txt(a.brinco), nf(a.peso, 1), isFinite(rr) ? nf(a.peso * rr / 100 / 15) : '-', a.obs || '']);
       });
+      var colunas = { 0: { halign: 'right', cellWidth: 11 }, 1: { cellWidth: comRaca ? 18 : 20 } };
+      if (comRaca) colunas[2] = { cellWidth: 30 };
+      colunas[iKg - 1] = { cellWidth: comRaca ? 28 : 32 };
+      colunas[iKg] = { halign: 'right', cellWidth: comRaca ? 22 : 24 };
+      colunas[iKg + 1] = { halign: 'right', cellWidth: comRaca ? 20 : 22 };
       y = tabela(doc, Object.assign({}, base, {
-        startY: y, head: [['Nº', 'Lote', 'Brinco / ID', 'Peso (kg)', 'Peso (@)', 'Observação']], body: linhas,
-        foot: [['', '', 'Total: ' + r.cab + ' cab.', nf(r.kgTot, 1), nf(r.arrTot), 'Média: ' + nf(r.mediaKg, 1) + ' kg · ' + nf(r.mediaArr) + ' @']],
+        startY: y, head: [['Nº', g.Nome].concat(comRaca ? ['Raça'] : [], ['Brinco / ID', 'Peso (kg)', 'Peso (@)', 'Observação'])], body: linhas,
+        foot: [['', '', { content: 'Total: ' + r.cab + ' cab.', colSpan: comRaca ? 2 : 1 }, nf(r.kgTot, 1), nf(r.arrTot), 'Média: ' + nf(r.mediaKg, 1) + ' kg · ' + nf(r.mediaArr) + ' @']],
         showFoot: 'lastPage', showHead: 'everyPage',
         styles: Object.assign({}, base.styles, { cellPadding: 1.3 }),
         alternateRowStyles: { fillColor: CREME },
         footStyles: { fillColor: [237, 243, 221], textColor: ESCURO, fontStyle: 'bold' },
-        columnStyles: { 0: { halign: 'right', cellWidth: 11 }, 1: { cellWidth: 20 }, 2: { cellWidth: 32 }, 3: { halign: 'right', cellWidth: 24 }, 4: { halign: 'right', cellWidth: 22 } },
-        didParseCell: function (d) { if ((d.section === 'head' || d.section === 'foot') && (d.column.index === 3 || d.column.index === 4)) d.cell.styles.halign = 'right'; },
+        columnStyles: colunas,
+        didParseCell: function (d) { if ((d.section === 'head' || d.section === 'foot') && (d.column.index === iKg || d.column.index === iKg + 1)) d.cell.styles.halign = 'right'; },
         didDrawPage: function (d) {
           if (d.pageNumber > 1) {
             doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor.apply(doc, CINZA);

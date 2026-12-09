@@ -65,7 +65,7 @@
   function enviarUm(id) {
     var p = A.Pesagem && A.Pesagem.acharHist(id);
     if (!p) { delete fila[id]; salvar(); return Promise.resolve(false); } // apagada do histórico: nada a enviar
-    var r = A.Pesagem.resumo(p), nomePdf = '', v = (fila[id] || {}).v;
+    var r = A.Pesagem.resumo(p), g = Contas.nomeGrupo(p.separar), nomePdf = '', v = (fila[id] || {}).v;
     // se a pesagem for finalizada de novo durante o envio, esta resposta é da versão velha: não mexe na fila
     function mudou() { return (fila[id] || {}).v !== v; }
     return A.PDF.gerar(p, r).then(function (pdf) {
@@ -76,12 +76,14 @@
         chave: C.envioChave, id: p.id, versao: A.VERSAO, nome: nomePdf, pdf: b64,
         fazenda: p.fazenda, data: A.dataBR(p.data), tecnico: p.tecnico, destino: p.destino, balanca: p.balanca,
         rend: arred(Contas.lerNumero(p.rend), 2), horaIni: p.horaIni, horaFim: p.horaFim,
+        separar: g.Nome, // "Lote" (a pasto) ou "Baia" (confinamento)
         resumo: {
           cab: r.cab, kgTot: arred(r.kgTot, 1), mediaKg: arred(r.mediaKg, 1), mediaArr: arred(r.mediaArr, 2),
           arroba: isFinite(r.arroba) ? r.arroba : '', valorTot: arred(r.valorTot, 2),
-          lotes: r.lotes.map(function (l) { return (l.chave ? 'Lote ' + l.lote : 'Sem lote') + ': ' + l.cab + ' cab., média ' + A.nf(l.mediaKg, 1) + ' kg'; }).join(' | ')
+          lotes: r.lotes.map(function (l) { return (l.chave ? g.Nome + ' ' + l.lote : 'Sem ' + g.nome) + ': ' + l.cab + ' cab., média ' + A.nf(l.mediaKg, 1) + ' kg'; }).join(' | '),
+          racas: r.temRaca ? r.racas.map(function (x) { return (x.chave ? x.raca : 'Sem raça') + ': ' + x.cab + ' cab., média ' + A.nf(x.mediaKg, 1) + ' kg'; }).join(' | ') : ''
         },
-        animais: p.animais.map(function (a) { return { n: a.n, lote: a.lote, brinco: a.brinco, peso: a.peso, obs: a.obs }; })
+        animais: p.animais.map(function (a) { return { n: a.n, lote: a.lote, raca: a.raca || '', brinco: a.brinco, peso: a.peso, obs: a.obs }; })
       };
       // Sem cabeçalho próprio: assim o navegador manda direto, sem consulta prévia (o Google não aceita a consulta)
       return fetch(C.envioUrl, { method: 'POST', body: JSON.stringify(corpo), redirect: 'follow', cache: 'no-store' });
