@@ -35,11 +35,42 @@
   function pesoTxt(r) { return nf(r.arr) + ' @' + (isFinite(r.kg) ? ' · ' + nf(r.kg, 0) + ' kg vivo' : ''); }
   function tempoTxt(p) { return nf(p.tempo, Math.round(p.tempo) === p.tempo ? 0 : 1) + (p.tempoUn === 'dia' ? ' dias' : (p.tempo === 1 ? ' mês' : ' meses')); }
   function semEspacoDuro(t) { return t.replace(/ /g, ' '); }
+  // a conta do preço por kg: "R$ 14,00 por kg × 30" (com outro rendimento, diz qual)
+  function contaKg(preco, rend) {
+    return brl(preco) + ' por kg × ' + A.nfx(Contas.fatorKgArroba(rend)) + (Math.abs(rend - 50) < 1e-9 ? '' : ' (rendimento de ' + A.nfx(rend, 1) + '%)');
+  }
+  /* Só o ágio, sem o peso (pedido do Gustavo, 09/12/2026): preço do kg × 30 = preço por @; ÷ arroba do dia = ágio.
+     lado: 'compra' (pagar acima da arroba do dia é perder) ou 'venda' (receber acima é ganhar). */
+  function mostrarAgio(lado, e, g, falta) {
+    var compra = lado === 'compra', pct = g.agio, tipo, titulo, sub;
+    if (Math.abs(pct) < 0.005) { tipo = 'empate'; titulo = 'No valor da arroba do dia'; sub = 'Sem ágio nem deságio.'; }
+    else {
+      tipo = (pct > 0) === compra ? 'perde' : 'ganha';
+      titulo = (pct > 0 ? 'Ágio de ' : 'Deságio de ') + nf(Math.abs(pct)) + '%';
+      sub = brl(g.vistaArr) + (g.f < 1 ? ' à vista' : '') + ' por @ ÷ ' + brl(e.A);
+    }
+    var h = A.ver(tipo, 'Comparado à arroba do dia', titulo, sub) + '<div class="linhas">';
+    h += lin('Preço por @', duas(brl(g.precoArr), g.un === 'kg' ? contaKg(g.preco, g.rend) : ''));
+    if (g.f < 1) h += lin('À vista equivalente', brl(g.vistaArr) + '/@');
+    h += lin('Arroba do dia', brl(e.A));
+    h += '</div>' + A.avisos(g.avisos) + '<p class="nota">Preencha ' + A.lista(falta) + ' para ver por cabeça e no lote.</p>';
+    var texto = ['Calculadora Produção · ' + (compra ? 'Compra' : 'Venda'), 'Arroba do dia: ' + brl(e.A),
+      'Preço: ' + (g.un === 'kg' ? contaKg(g.preco, g.rend) + ' = ' : '') + brl(g.precoArr) + ' por @' + (g.f < 1 ? ' (' + brl(g.vistaArr) + ' à vista)' : ''),
+      titulo + (tipo === 'empate' ? '' : ' sobre a arroba do dia')];
+    ultimo[lado] = { tipo: tipo, curto: titulo, curto2: brl(g.precoArr) + ' por @ · arroba do dia ' + brl(e.A), texto: semEspacoDuro(texto.join('\n')) };
+    return h;
+  }
 
   /* ================= COMPRA ================= */
   function mostrarCompra() {
     var e = lerCompra(), r = Contas.compra(e), el = $('res-compra');
     if (!r.ok) {
+      var g = Contas.agioPreco(e); // sem o peso, o preço por kg (ou por @) já dá o ágio
+      if (g.ok) {
+        el.innerHTML = mostrarAgio('compra', e, g, r.falta);
+        $('res-proj').innerHTML = '<p class="nota">Preencha ' + A.lista(r.falta) + ' da compra (acima) para ver a projeção.</p>';
+        return;
+      }
       el.innerHTML = A.vazio(r.falta); ultimo.compra = null;
       $('res-proj').innerHTML = '<p class="nota">Preencha os dados da compra (acima) para ver a projeção.</p>';
       return;
@@ -54,7 +85,8 @@
     h += A.ver(tipo, 'Comparado ' + tb.ao, titulo, sub);
     // só o essencial: a diferença por cabeça e no lote já está no título
     h += '<div class="linhas">';
-    h += lin('Preço', duas(brl(r.precoCab) + '/cab', brl(r.precoArr) + '/@'));
+    var kg = e.precoUn === 'kg' && isFinite(r.precoArr) ? contaKg(e.preco, e.rend) : '';
+    h += lin('Preço', duas(brl(r.precoCab) + '/cab', brl(r.precoArr) + '/@' + (kg ? ' · ' + kg : '')));
     if (r.f < 1) h += lin('À vista equivalente', brl(r.vistaCab) + '/cab');
     if (animal) h += lin('Valor do animal', duas(brl(r.refCab) + '/cab', isFinite(r.refArr) ? brl(r.refArr) + '/@' : ''));
     else h += lin('Pela arroba do dia', duas(brl(r.mercCab) + '/cab', brl(e.A) + '/@'));
@@ -71,7 +103,7 @@
     texto.push('Calculadora Produção · Compra');
     texto.push(animal ? 'Valor do animal: ' + brl(r.refCab) + ' por cabeça' : 'Arroba do dia: ' + brl(e.A));
     texto.push(A.cabTxt(q) + ' · ' + pesoTxt(r));
-    texto.push('Preço: ' + brl(r.precoCab) + ' por cabeça (' + brl(r.precoArr) + '/@)');
+    texto.push('Preço: ' + brl(r.precoCab) + ' por cabeça (' + (kg ? kg + ' = ' : '') + brl(r.precoArr) + '/@)');
     if (!animal) texto.push('Pela arroba do dia: ' + brl(r.mercCab) + ' por cabeça');
     texto.push(titulo + ' (' + (pct >= 0 ? 'ágio' : 'deságio') + ' de ' + nf(Math.abs(pct)) + '%' + (animal ? ' sobre o valor do animal' : '') + ')');
     if (lote) texto.push('No lote: ' + brlS(dif * q) + ' em relação ' + tb.ao);
@@ -128,6 +160,12 @@
   function mostrarVenda() {
     var e = lerVenda(), r = Contas.venda(e), el = $('res-venda');
     if (!r.ok) {
+      var g = Contas.agioPreco(e); // sem o peso, o preço por kg (ou por @) já dá o ágio
+      if (g.ok) {
+        el.innerHTML = mostrarAgio('venda', e, g, r.falta);
+        $('res-lucro').innerHTML = '<p class="nota">Preencha ' + A.lista(r.falta) + ' da venda (acima) para ver o lucro.</p>';
+        return;
+      }
       el.innerHTML = A.vazio(r.falta); ultimo.venda = null;
       $('res-lucro').innerHTML = '<p class="nota">Preencha os dados da venda (acima) para ver o lucro.</p>';
       return;
@@ -140,7 +178,8 @@
     else { tipo = 'perde'; titulo = 'Perdendo ' + brl(-dif) + ' por cabeça'; sub = 'Deságio de ' + nf(-pct) + '%: abaixo ' + tb.da + (lote ? ' · ' + brl(-dif * q) + ' no lote' : ''); }
     h += A.ver(tipo, 'Comparado ' + tb.ao, titulo, sub);
     h += '<div class="linhas">';
-    h += lin('Preço', duas(brl(r.bruto) + '/cab', brl(r.precoArr) + '/@'));
+    var kg = e.precoUn === 'kg' && isFinite(r.precoArr) ? contaKg(e.preco, e.rend) : '';
+    h += lin('Preço', duas(brl(r.bruto) + '/cab', brl(r.precoArr) + '/@' + (kg ? ' · ' + kg : '')));
     if (r.f < 1) h += lin('À vista equivalente', brl(r.vista) + '/cab');
     if (animal) h += lin('Valor do animal', duas(brl(r.refCab) + '/cab', isFinite(r.refArr) ? brl(r.refArr) + '/@' : ''));
     else h += lin('Pela arroba do dia', duas(brl(r.merc) + '/cab', brl(e.A) + '/@'));
@@ -158,7 +197,7 @@
     texto.push('Calculadora Produção · Venda');
     texto.push(animal ? 'Valor do animal: ' + brl(r.refCab) + ' por cabeça' : 'Arroba do dia: ' + brl(e.A));
     texto.push(A.cabTxt(q) + ' · ' + pesoTxt(r));
-    texto.push('Oferta: ' + brl(r.precoArr) + '/@ = ' + brl(r.bruto) + ' por cabeça');
+    texto.push('Oferta: ' + (kg ? kg + ' = ' : '') + brl(r.precoArr) + '/@ = ' + brl(r.bruto) + ' por cabeça');
     if (!animal) texto.push('Pela arroba do dia: ' + brl(r.merc) + ' por cabeça');
     texto.push(titulo + ' (' + (pct >= 0 ? 'ágio' : 'deságio') + ' de ' + nf(Math.abs(pct)) + '%' + (animal ? ' sobre o valor do animal' : '') + ')');
     if (lote) texto.push('No lote: ' + brlS(dif * q) + ' em relação ' + tb.ao);

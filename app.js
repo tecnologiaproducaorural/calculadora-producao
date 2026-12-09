@@ -108,7 +108,9 @@
   function ehCampoGeral(el) { return el && el.tagName === 'INPUT' && el.id && !el.hasAttribute('data-pz') && !el.hasAttribute('data-pzr'); }
   /* Unidade automática (campos com data-auto): pelo valor digitado, o app marca por kg, por @ ou por cabeça.
      Enquanto digita, só sobe (kg → @ → cabeça), para não ficar trocando a cada número; ao sair do campo, acerta de vez.
-     Se a pessoa toca na unidade, vale a escolha dela até apagar o campo. */
+     Valor novo (o campo estava vazio ou foi trocado inteiro): a primeira tecla já escolhe, para cima ou para baixo
+     ("14" vira por kg na hora, mesmo que antes estivesse por @). Se a pessoa toca na unidade, vale a escolha dela até
+     apagar o campo. */
   var ORDEM_UN = { kg: 0, arr: 1, cab: 2 };
   function unidadeAuto(inp, final) {
     var k = inp.getAttribute('data-auto');
@@ -230,9 +232,13 @@
   document.addEventListener('input', function (ev) {
     var t = ev.target;
     if (!ehCampoGeral(t)) return;
+    var antes = String(est.campos[t.id] == null ? '' : est.campos[t.id]).trim(), agora = t.value.trim();
     est.campos[t.id] = t.value;
     if (t.id === 'arrobaDia') { est.arrobaQuando = Date.now(); mostrarQuando(); salvar(); avisar('arroba'); avisar('campos'); return; }
-    if (t.hasAttribute('data-auto')) { if (!t.value.trim()) delete est.unManual[t.getAttribute('data-auto')]; else unidadeAuto(t, false); }
+    if (t.hasAttribute('data-auto')) {
+      if (!agora) delete est.unManual[t.getAttribute('data-auto')];
+      else unidadeAuto(t, !antes || (agora.indexOf(antes) !== 0 && antes.indexOf(agora) !== 0)); // valor novo: escolhe de novo
+    }
     salvar(); avisar('campos');
   });
   document.addEventListener('click', function (ev) {
