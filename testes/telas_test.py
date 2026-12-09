@@ -191,7 +191,7 @@ try:
         abas = [x.strip() for x in page.locator('nav.abas button').all_inner_texts()]
         ok(abas == ['Compra', 'Venda', 'Leilão', 'Pesagem'], 'ordem das abas', str(abas))
         page.click('#aba-leilao')
-        ok(page.is_visible('#d-l-ref') and not page.is_visible('#d-l-ref[open]'), 'referências por categoria: quadro comum, fechado')
+        ok(page.is_visible('#d-l-ref') and not page.is_visible('#d-l-ref[open]'), 'referências do leilão: quadro fechado')
         page.click('#d-l-ref > summary')
         page.fill('#lr-bezerro', '400')
         ok('1 de 8 preenchidas' in texto(page, '#l-ref-resumo'), 'resumo das referências', texto(page, '#l-ref-resumo'))
@@ -219,6 +219,7 @@ try:
                        'Por kg\nR$ 12,97', 'Por @\nR$ 389,13', 'Referência por cabeça\nR$ 2.666,67', 'Ágio sobre a arroba do dia\n+21,60%',
                        'R$ 51.884,65']:
             ok(trecho in d_, 'leilão: conta tem ' + trecho, d_)
+        ok(texto(page, '#l-faixa') == 'Peso de bezerro: até 9 @ (270 kg).', 'faixa de peso do bezerro', texto(page, '#l-faixa'))
         page.click('#l-passos [data-passo="5"]')
         ok(page.input_value('#l-lance') == '100', 'botão + 5 no lance', page.input_value('#l-lance'))
         r = texto(page, '#res-leilao')
@@ -276,29 +277,53 @@ try:
         page.click('#l-novo')
         ok(page.is_hidden('#l-lista-card'), 'novo leilão limpa a lista')
 
-        # ---------------- COMPRA e VENDA comparadas com a referência da categoria (a mesma do leilão) ----------------
+        # ---------------- faixa de peso da categoria, com botão para trocar ----------------
+        page.click('[data-un="l-cat"] button[data-v="bezerro"]')
+        page.fill('#l-peso', '380')
+        r = texto(page, '#l-faixa')
+        ok('Peso de bezerro: até 9 @ (270 kg). Com 380 kg (12,7 @), parece boi.' in r, 'faixa de peso: avisa que parece boi', r)
+        page.click('#l-faixa [data-trocar-cat="boi"]')
+        ok(page.get_attribute('[data-un="l-cat"] button[data-v="boi"]', 'aria-pressed') == 'true' and texto(page, '#l-faixa') == 'Peso de boi: acima de 11 @ (330 kg).',
+           'faixa de peso: troca para boi com um toque', texto(page, '#l-faixa'))
+        page.click('[data-un="l-cat"] button[data-v="touro"]')
+        ok(page.is_hidden('#l-faixa'), 'touro sem faixa de peso')
+        page.click('[data-un="l-cat"] button[data-v="bezerro"]')
+        page.fill('#l-peso', '')
+        # unidade reconhecida pelo valor: 5.147,13 é por cabeça; 386 no touro (que estava por cabeça) é por @
+        page.fill('#lr-garrote', '5.147,13')
+        ok(page.get_attribute('[data-un="lr-garroteUn"] button[data-v="cab"]', 'aria-pressed') == 'true', 'referência 5.147,13 vira por cabeça sozinha')
+        page.fill('#lr-touro', '386')
+        page.locator('#lr-touro').blur()
+        ok(page.get_attribute('[data-un="lr-touroUn"] button[data-v="arr"]', 'aria-pressed') == 'true', 'referência 386 do touro vira por @ ao sair do campo')
+        page.fill('#lr-garrote', '')
+        page.fill('#lr-touro', '')
+
+        # ---------------- VALOR DO ANIMAL no lugar da arroba do dia (Compra e Venda comparam por cabeça) ----------------
         page.click('#aba-compra')
-        page.select_option('#c-ref', 'bezerro')
+        ok(page.is_hidden('#d-l-ref'), 'referências só no leilão')
+        page.fill('#arrobaDia', '3.840')
+        ok(texto(page, '#arroba-rot') == 'Valor do animal' and texto(page, '#arroba-suf') == 'por cabeça', 'campo do alto vira valor do animal', texto(page, '#arroba-rot'))
         r = texto(page, '#res-compra')
-        ok('Ganhando R$ 900,00 por cabeça' in r and '18,75% abaixo da referência bezerro · R$ 9.000,00 no lote' in r, 'compra comparada com a referência do bezerro', r)
-        ok('Ágio da reposição\n+1,56%' in r, 'compra: ágio da reposição continua aparecendo', r)
-        page.select_option('#c-ref', 'novilha')
-        r = texto(page, '#res-compra')
-        ok('Novilha sem referência do dia' in r and 'Perdendo R$ 60,00 por cabeça' in r, 'compra: categoria sem referência usa a arroba do dia', r)
-        page.select_option('#c-ref', 'arroba')
-        ok('Perdendo R$ 60,00 por cabeça' in texto(page, '#res-compra'), 'compra: volta para a arroba do dia')
+        ok('Perdendo R$ 60,00 por cabeça' in r and 'Ágio de 1,56% sobre o valor do animal · R$ 600,00 no lote' in r and 'Valor do animal\nR$ 3.840,00/cab' in r,
+           'compra comparada com o valor do animal', r)
+        ok('a arroba na venda' in texto(page, '#res-proj'), 'projeção pede a arroba na venda quando o alto é o valor do animal', texto(page, '#res-proj'))
         page.click('#aba-venda')
-        page.select_option('#v-ref', 'boi')
+        page.fill('#arrobaDia', '6.220,80')
         r = texto(page, '#res-venda')
-        ok('Boi sem referência do dia' in r and 'Perdendo R$ 97,20 por cabeça' in r, 'venda: categoria sem referência usa a arroba do dia', r)
-        page.select_option('#v-ref', 'arroba')
-        page.reload()
-        page.wait_for_load_state('networkidle')
-        ok(page.input_value('#v-ref') == 'arroba' and page.input_value('#c-ref') == 'arroba', 'escolha do Comparar com fica salva')
+        ok('Perdendo R$ 97,20 por cabeça' in r and 'Deságio de 1,56%: abaixo do valor do animal' in r, 'venda comparada com o valor do animal', r)
+        # preço reconhecido pelo valor: 6.123,60 é por cabeça; 315 volta para por @ ao sair do campo
+        page.fill('#v-preco', '6.123,60')
+        ok(page.get_attribute('[data-un="v-precoUn"] button[data-v="cab"]', 'aria-pressed') == 'true' and 'Perdendo R$ 97,20 por cabeça' in texto(page, '#res-venda'),
+           'preço 6.123,60 vira por cabeça sozinho')
+        page.fill('#v-preco', '315')
+        page.locator('#v-preco').blur()
+        ok(page.get_attribute('[data-un="v-precoUn"] button[data-v="arr"]', 'aria-pressed') == 'true', 'preço 315 volta para por @ ao sair do campo')
+        page.fill('#arrobaDia', '320')
+        ok(texto(page, '#arroba-rot') == 'Arroba do dia' and 'Perdendo R$ 97,20 por cabeça' in texto(page, '#res-venda'), 'volta para a arroba do dia')
 
         # ---------------- PESAGEM (pesos da planilha Pesagem_Embarque_Palmeiras) ----------------
         page.click('#aba-pesagem')
-        ok(page.is_hidden('#d-l-ref'), 'referências por categoria escondidas na pesagem')
+        ok(page.is_hidden('#d-l-ref'), 'referências escondidas na pesagem')
         page.fill('#pz-fazenda', 'Palmeiras Agropastoril')
         page.fill('#pz-tecnico', 'Rogers')
         page.fill('#pz-destino', 'Frigorífico')
@@ -380,10 +405,12 @@ try:
         page.evaluate('window.scrollTo(0,0)')
         page.screenshot(path=os.path.join(SAIDA, 'aviso-pendente.png'))
         FALHAR[0] = False
-        page.click('#pend-btn')
+        tocar_enviar_agora(page)
         ok(esperar(lambda: 'enviada para a Produção' in texto(page, '#pz-hist'), 10), 'botão Enviar agora envia')
         ok(esperar(lambda: page.is_hidden('#pendentes'), 5), 'aviso some depois de enviar')
-        ok(len(RECEBIDOS) == 3 and RECEBIDOS[1]['corpo']['id'] == RECEBIDOS[0]['corpo']['id'], 'reenvio usa o mesmo id (o receptor atualiza, não duplica)', str(len(RECEBIDOS)))
+        # pode haver uma tentativa a mais (o app confere a fila 3 s depois de abrir); o que importa é o mesmo id em todas
+        ok(len(RECEBIDOS) >= 3 and len({x['corpo']['id'] for x in RECEBIDOS}) == 1, 'reenvio usa o mesmo id (o receptor atualiza, não duplica)',
+           str([x['corpo']['id'] for x in RECEBIDOS]))
 
         # ---------------- dados continuam depois de fechar ----------------
         page.reload()
