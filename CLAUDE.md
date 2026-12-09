@@ -55,11 +55,11 @@ Se algo falhar, corrigir antes de publicar. Conta nova: teste novo em `testes/co
   e sugere a categoria do mesmo sexo, com botão para trocar. Touro e matriz não têm faixa.
 - A projeção da compra ("Vale a pena engordar?") e o lucro da venda ("Quanto custou esse gado?") ficam em quadros
   fechados embaixo do resultado, fora do meio da conta (pedido do Gustavo, 08/12/2026).
-- Ágio pelo preço do kg (`Contas.agioPreco`, pedido do Gustavo, 09/12/2026): na Compra e na Venda, sem o peso, o preço por
-  kg (ou por @) e a arroba do dia já dão o ágio. Preço por @ = preço do kg × 15 ÷ rendimento (× 30 com 50%, como na
-  reposição); ágio = preço por @ à vista ÷ arroba do dia − 1. A tela mostra a conta ("R$ 14,00 por kg × 30"); com o peso
-  vem o resultado completo, com a mesma conta na linha do preço. O padrão da Venda é 52% (boi gordo): por kg fica × 28,85,
-  e a tela diz o rendimento usado.
+- Ágio pelo kg vivo (Geraldo e Gustavo, 09/12/2026): na Compra e na Venda, à vista ficam só o preço do kg vivo (`c-kg`,
+  `v-kg`) e a arroba do dia (no alto); o app faz o resto: @ = preço do kg × 30 (sempre 50%, como na reposição) e ágio =
+  @ ÷ arroba do dia (1,3125 = 31,25%). Os campos de antes (cabeças, rendimento, peso, preço por @/cabeça/kg, frete, prazo)
+  ficam no quadro fechado "Por cabeça e no lote" (`d-c-calc`, `d-v-calc`); lá, o preço por kg sem o peso também dá o ágio
+  (`Contas.agioPreco`), com o rendimento do quadro. "Compartilhar" manda o ágio e, com o quadro aberto, a conta dele.
 - Prazo: valor × 1 / (1 + juros ao mês) ^ (dias ÷ 30), para comparar com a arroba à vista.
 - Projeção da compra e lucro da venda: ver comentários em `contas.js`. Preço máximo/mínimo = o que zera o lucro.
 - Pesagem: mesmas contas da planilha "Pesagem_Embarque" (aba Resumo): @ = kg × rendimento ÷ 15; valor = @ × arroba.

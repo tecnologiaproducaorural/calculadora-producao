@@ -129,7 +129,9 @@ try:
         ok('versão 1.0.0-' in texto(page, '#rodape'), 'versão no rodapé', texto(page, '#rodape'))
         ok(page.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), 'sem rolagem para o lado')
 
-        # ---------------- COMPRA ----------------
+        # ---------------- COMPRA (quadro "Por cabeça e no lote"; o ágio pelo kg vivo é conferido mais embaixo) ----------------
+        ok(page.is_visible('#c-kg') and not page.is_visible('#c-qtd'), 'compra: à vista só o preço do kg vivo; o resto fica no quadro opcional')
+        page.click('#d-c-calc > summary')
         ok('Preencha a arroba do dia' in texto(page, '#res-compra'), 'compra vazia pede a arroba')
         page.fill('#arrobaDia', '320')
         page.fill('#c-qtd', '10')
@@ -168,6 +170,7 @@ try:
 
         # ---------------- VENDA ----------------
         page.click('#aba-venda')
+        page.click('#d-v-calc > summary')
         page.fill('#v-qtd', '20')
         page.fill('#v-peso', '540')
         page.fill('#v-rend', '54')
@@ -320,7 +323,28 @@ try:
         page.fill('#arrobaDia', '320')
         ok(texto(page, '#arroba-rot') == 'Arroba do dia' and 'Perdendo R$ 97,20 por cabeça' in texto(page, '#res-venda'), 'volta para a arroba do dia')
 
-        # ---------------- ágio pelo preço do kg, sem o peso (pedido do Gustavo, 09/12/2026) ----------------
+        # ---------------- ágio pelo kg vivo: só o preço do kg vivo e a arroba do dia (Geraldo e Gustavo, 09/12/2026) ----------------
+        page.click('#aba-compra')
+        ok(texto(page, '#agio-compra') == '', 'compra: sem o kg vivo, nada de ágio')
+        page.fill('#c-kg', '14')
+        a = texto(page, '#agio-compra')
+        ok('Ágio de 31,25%' in a and 'R$ 420,00 ÷ R$ 320,00 = 1,3125' in a and '@ de compra\nR$ 420,00\nR$ 14,00 por kg × 30' in a and 'Arroba do dia\nR$ 320,00' in a,
+           'compra: ágio só com o kg vivo e a arroba do dia', a)
+        page.evaluate('window.scrollTo(0,0)')
+        page.screenshot(path=os.path.join(SAIDA, 'agio-kg-vivo.png'))
+        page.click('#aba-venda')
+        page.fill('#v-kg', '12')
+        a = texto(page, '#agio-venda')
+        ok('Ágio de 12,50%' in a and 'R$ 360,00 ÷ R$ 320,00 = 1,125' in a and '@ de venda\nR$ 360,00\nR$ 12,00 por kg × 30' in a,
+           'venda: ágio só com o kg vivo (sempre × 30; o rendimento do quadro opcional não entra)', a)
+        page.fill('#v-kg', '300')
+        ok('fora do comum' in texto(page, '#agio-venda'), 'kg vivo de R$ 300: avisa que parece outra unidade', texto(page, '#agio-venda'))
+        page.fill('#v-kg', '12')
+        page.fill('#arrobaDia', '3.840')
+        ok('digite lá a arroba do dia' in texto(page, '#agio-venda'), 'valor do animal no alto: o ágio pede a arroba do dia', texto(page, '#agio-venda'))
+        page.fill('#arrobaDia', '320')
+
+        # ---------------- quadro "Por cabeça e no lote": preço por kg sem o peso também dá o ágio ----------------
         page.click('#aba-compra')
         page.fill('#c-peso', '')
         page.fill('#c-preco', '')
