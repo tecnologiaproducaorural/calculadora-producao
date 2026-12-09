@@ -60,8 +60,10 @@ function ok(cond, nome) { n++; assert.ok(cond, nome); }
 const pdf = Buffer.from('%PDF-1.3 teste').toString('base64');
 const base = { chave: 'producao-pesagem-2026', id: 'pz1', versao: '1.0.0-x', nome: 'Pesagem_Embarque_Palmeiras_09-12-2026.pdf', pdf,
   fazenda: 'Palmeiras Agropastoril', data: '09/12/2026', tecnico: 'Rogers', destino: 'Frigorífico', balanca: 'B1', rend: 50,
-  horaIni: '07:10', horaFim: '08:00', resumo: { cab: 5, kgTot: 3154, mediaKg: 630.8, mediaArr: 21.03, arroba: 320, valorTot: 33642.67, lotes: 'Lote 1: 3 cab.' },
-  animais: [450, 800, 710, 543, 651].map((p, i) => ({ n: i + 1, lote: i < 3 ? '1' : '2', brinco: '', peso: p, obs: '' })) };
+  horaIni: '07:10', horaFim: '08:00', separar: 'Lote',
+  resumo: { cab: 5, kgTot: 3154, mediaKg: 630.8, mediaArr: 21.03, arroba: 320, valorTot: 33642.67, lotes: 'Lote 1: 3 cab.', racas: 'Nelore: 3 cab. | Sem raça: 2 cab.' },
+  animais: [450, 800, 710, 543, 651].map((p, i) => ({ n: i + 1, lote: i < 3 ? '1' : '2', raca: i < 3 ? 'Nelore' : '', brinco: '', peso: p, obs: '' })) };
+const COLS_P = ctx.COLS_PESAGENS, COLS_A = ctx.COLS_ANIMAIS;
 
 // 1. primeira pesagem
 let r = post(base);
@@ -78,6 +80,9 @@ const abaP = ss.getSheetByName('Pesagens'), abaA = ss.getSheetByName('Animais');
 ok(abaP && abaA, 'abas Pesagens e Animais');
 ok(abaP.linhas.length === 2 && abaP.linhas[1][2] === 'Palmeiras Agropastoril' && abaP.linhas[1][8] === 5 && abaP.linhas[1][16] === r.link, 'linha da pesagem com fazenda, cabeças e link');
 ok(abaA.linhas.length === 6 && abaA.linhas[2][6] === 800 && abaA.linhas[2][7] === 26.67, 'uma linha por animal, com peso em @');
+ok(abaP.linhas[0].join('|') === COLS_P.join('|') && abaP.linhas[1].length === COLS_P.length, 'títulos e colunas da aba Pesagens');
+ok(abaP.linhas[1][COLS_P.indexOf('Separado por')] === 'Lote' && abaP.linhas[1][COLS_P.indexOf('Raças')] === 'Nelore: 3 cab. | Sem raça: 2 cab.', 'separado por lote e resumo das raças');
+ok(abaA.linhas[0][COLS_A.indexOf('Lote / baia')] === 'Lote / baia' && abaA.linhas[1][COLS_A.indexOf('Raça')] === 'Nelore' && abaA.linhas[5][COLS_A.indexOf('Raça')] === '', 'raça de cada animal');
 
 // 2. a mesma pesagem de novo (corrigida, 4 animais): troca o PDF e as linhas
 r = post(Object.assign({}, base, { resumo: Object.assign({}, base.resumo, { cab: 4 }), animais: base.animais.slice(0, 4) }));
@@ -100,6 +105,25 @@ post(Object.assign({}, base, { id: 'pz3', nome: 'F.pdf', fazenda: '=HYPERLINK("x
 const l3 = abaP.linhas.find((l) => l[17] === 'pz3');
 ok(l3[2] === '\'=HYPERLINK("x")' && l3[3] === "'+55", 'texto com = ou + entra como texto, não como fórmula');
 ok(pasta.pastas.some((p) => p.nome === '=HYPERLINK( x )'), 'nome de pasta sem caracteres proibidos');
+
+// 5. confinamento (por baia) e aplicativo antigo (sem raça nem separação)
+post(Object.assign({}, base, { id: 'pz4', nome: 'Conf.pdf', separar: 'Baia', resumo: Object.assign({}, base.resumo, { lotes: 'Baia 7: 5 cab.' }) }));
+const l4 = abaP.linhas.find((l) => l[COLS_P.indexOf('Código da pesagem')] === 'pz4');
+ok(l4[COLS_P.indexOf('Separado por')] === 'Baia' && l4[COLS_P.indexOf('Lotes / baias')] === 'Baia 7: 5 cab.', 'confinamento: separado por baia');
+const velho = JSON.parse(JSON.stringify(base)); delete velho.separar; delete velho.resumo.racas; velho.animais.forEach((a) => delete a.raca);
+post(Object.assign(velho, { id: 'pz5', nome: 'Velho.pdf' }));
+const l5 = abaP.linhas.find((l) => l[COLS_P.indexOf('Código da pesagem')] === 'pz5');
+ok(l5[COLS_P.indexOf('Separado por')] === 'Lote' && l5[COLS_P.indexOf('Raças')] === '' && abaA.linhas.filter((l) => l[0] === 'pz5').every((l) => l[COLS_A.indexOf('Raça')] === ''),
+  'aplicativo antigo continua funcionando (por lote, sem raça)');
+
+// 6. planilha criada pela versão antiga do receptor: os títulos são completados, os dados ficam como estão
+const antigosP = COLS_P.slice(0, 19).map((c) => (c === 'Lotes / baias' ? 'Lotes' : c)), antigosA = COLS_A.slice(0, 9).map((c) => (c === 'Lote / baia' ? 'Lote' : c));
+abaP.linhas[0] = antigosP.slice(); abaA.linhas[0] = antigosA.slice();
+const nP = abaP.linhas.length, nA = abaA.linhas.length;
+post(Object.assign({}, base, { id: 'pz6', nome: 'Novo.pdf', animais: base.animais.slice(0, 1) }));
+ok(abaP.linhas[0].join('|') === COLS_P.join('|') && abaA.linhas[0].join('|') === COLS_A.join('|'), 'planilha antiga: títulos novos no lugar');
+ok(abaP.linhas.length === nP + 1 && abaA.linhas.length === nA + 1 && abaP.linhas[1][2] === 'Palmeiras Agropastoril', 'planilha antiga: dados antigos intactos, linha nova no fim');
+
 ok(JSON.parse(ctx.doGet().texto).ok, 'endereço responde quando aberto no navegador');
 
 console.log('OK: ' + n + ' testes do receptor passaram');

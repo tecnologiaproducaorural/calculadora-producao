@@ -278,5 +278,23 @@ igual(C.conferirFaixa('vaca', 200), { ok: false, sugestao: 'bezerra' }, 'vaca de
 igual(C.conferirFaixa('matriz', 150).ok, true, 'matriz sem faixa: não avisa');
 igual(C.conferirFaixa('garrote', NaN).ok, true, 'sem peso: não avisa');
 
+// ---------- pesagem: raça e lote ou baia ----------
+r = C.resumoPesagem([
+  { lote: '1', raca: 'Nelore', peso: 400 }, { lote: '1', raca: 'nelore ', peso: 420 }, { lote: '2', raca: 'Angus', peso: 500 },
+  { lote: '2', raca: 'Tabapuã', peso: 450 }, { lote: '2', raca: 'tabapua', peso: 470 }, { lote: '2', raca: '', peso: 430 }, { lote: '3', peso: 410 },
+  { lote: '3', raca: 'Brangus', peso: 0 }
+], 50, 300);
+igual(r.racas.map(g => [g.raca, g.cab]), [['Nelore', 2], ['Tabapuã', 2], ['Angus', 1], ['', 2]], 'raças: maiúscula, acento e espaço não separam; mais cabeças primeiro; sem raça no fim');
+igual(r.lotes.map(l => l.racas), [['Nelore'], ['Angus', 'Tabapuã'], []], 'raças de cada lote');
+perto(r.racas[0].mediaKg, 410, 1e-9, 'média da raça');
+perto(r.racas[1].valor, 920 * 0.5 / 15 * 300, 1e-9, 'valor da raça');
+perto(r.racas.reduce((s, g) => s + g.cab, 0), r.cab, 0, 'soma das raças = total');
+igual(r.temRaca, true, 'pesagem com raça');
+igual([C.resumoPesagem(pesos, 50, NaN).temRaca, C.resumoPesagem(pesos, 50, NaN).racas.map(g => [g.chave, g.cab])], [false, [['', 5]]], 'pesagem antiga, sem raça: um grupo só');
+igual(C.resumoPesagem([{ lote: '1', raca: 'meio-sangue  angus', peso: 400 }], 50, NaN).racas[0].raca, 'Meio-sangue angus', 'nome da raça: primeira letra maiúscula, sem espaço sobrando');
+igual(C.chaveRaca(' Meio-sangue  Angus '), 'MEIO-SANGUE ANGUS', 'chave da raça');
+igual([C.nomeGrupo('baia').Nome, C.nomeGrupo('lote').Nome, C.nomeGrupo(undefined).nome, C.nomeGrupo('baia').informado, C.nomeGrupo('lote').informado],
+  ['Baia', 'Lote', 'lote', 'informada', 'informado'], 'lote (pasto) ou baia (confinamento)');
+
 console.log(falhas ? `${falhas} de ${n} testes FALHARAM` : `OK: ${n} testes das contas passaram`);
 process.exit(falhas ? 1 : 0);

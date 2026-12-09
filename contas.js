@@ -282,11 +282,31 @@
     if (b.chave === '' && a.chave !== '') return -1;
     return a.chave.localeCompare(b.chave, 'pt-BR', { numeric: true, sensitivity: 'base' });
   }
+  /* Pesagem a pasto separa os animais por lote; no confinamento, por baia. */
+  function nomeGrupo(sep) {
+    var b = sep === 'baia';
+    return { chave: b ? 'baia' : 'lote', Nome: b ? 'Baia' : 'Lote', nome: b ? 'baia' : 'lote', informado: b ? 'informada' : 'informado' };
+  }
+  /* Raça: "Nelore", "nelore " e "NELORE" contam juntas; "Tabapuã" e "Tabapua" também (sem acento, sem espaço sobrando). */
+  function chaveRaca(s) {
+    var t = String(s == null ? '' : s).trim().replace(/\s+/g, ' ').toUpperCase();
+    var semAcento = typeof t.normalize === 'function' ? t.normalize('NFD').replace(/[^ -~]/g, '') : t;
+    return semAcento || t;
+  }
+  function nomeRaca(s) {
+    var t = String(s == null ? '' : s).trim().replace(/\s+/g, ' ');
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  }
+  function ordemRaca(a, b) {
+    if (a.chave === '' && b.chave !== '') return 1;
+    if (b.chave === '' && a.chave !== '') return -1;
+    return b.cab - a.cab || a.raca.localeCompare(b.raca, 'pt-BR', { sensitivity: 'base' });
+  }
   function resumoPesagem(animais, rend, arroba) {
     var r = rendOk(rend) ? rend : NaN;
     var A = pos(arroba) ? arroba : NaN;
-    var o = { cab: 0, kgTot: 0, arrTot: 0, min: NaN, max: NaN, rend: r, arroba: A, lotes: [] };
-    var mapa = {};
+    var o = { cab: 0, kgTot: 0, arrTot: 0, min: NaN, max: NaN, rend: r, arroba: A, lotes: [], racas: [] };
+    var mapa = {}, mapaR = {}, racasDoLote = {};
     (animais || []).forEach(function (an) {
       if (!pos(an.peso)) return;
       var arr = isFinite(r) ? an.peso * r / 100 / 15 : NaN;
@@ -294,25 +314,35 @@
       o.min = isFinite(o.min) ? Math.min(o.min, an.peso) : an.peso;
       o.max = isFinite(o.max) ? Math.max(o.max, an.peso) : an.peso;
       var k = chaveLote(an.lote);
-      if (!mapa.hasOwnProperty(k)) { mapa[k] = { chave: k, lote: String(an.lote == null ? '' : an.lote).trim(), cab: 0, kgTot: 0, arrTot: 0, min: an.peso, max: an.peso }; o.lotes.push(mapa[k]); }
+      if (!mapa.hasOwnProperty(k)) {
+        mapa[k] = { chave: k, lote: String(an.lote == null ? '' : an.lote).trim(), cab: 0, kgTot: 0, arrTot: 0, min: an.peso, max: an.peso, racas: [] };
+        o.lotes.push(mapa[k]); racasDoLote[k] = {};
+      }
       var l = mapa[k];
       l.cab++; l.kgTot += an.peso; l.arrTot += arr; l.min = Math.min(l.min, an.peso); l.max = Math.max(l.max, an.peso);
+      var kr = chaveRaca(an.raca);
+      if (!mapaR.hasOwnProperty(kr)) { mapaR[kr] = { chave: kr, raca: kr ? nomeRaca(an.raca) : '', cab: 0, kgTot: 0, arrTot: 0 }; o.racas.push(mapaR[kr]); }
+      var g = mapaR[kr];
+      g.cab++; g.kgTot += an.peso; g.arrTot += arr;
+      if (kr && !racasDoLote[k].hasOwnProperty(kr)) { racasDoLote[k][kr] = true; l.racas.push(g.raca); }
     });
     o.mediaKg = o.cab ? o.kgTot / o.cab : NaN;
     o.mediaArr = o.cab ? o.arrTot / o.cab : NaN;
     o.precoKg = (isFinite(A) && isFinite(r)) ? A * r / 100 / 15 : NaN;
     o.valorTot = isFinite(A) ? o.arrTot * A : NaN;
     o.valorCab = o.cab ? o.valorTot / o.cab : NaN;
-    o.lotes.forEach(function (l) {
+    o.lotes.concat(o.racas).forEach(function (l) {
       l.mediaKg = l.kgTot / l.cab; l.mediaArr = l.arrTot / l.cab; l.valor = isFinite(A) ? l.arrTot * A : NaN;
     });
     o.lotes.sort(ordemLote);
+    o.racas.sort(ordemRaca);
+    o.temRaca = o.racas.some(function (g) { return g.chave !== ''; });
     return o;
   }
 
   var Contas = {
     lerNumero: lerNumero, fatorPrazo: fatorPrazo, animal: animal, compra: compra, venda: venda,
-    resumoPesagem: resumoPesagem, chaveLote: chaveLote, DIAS_MES: DIAS_MES,
+    resumoPesagem: resumoPesagem, chaveLote: chaveLote, chaveRaca: chaveRaca, nomeGrupo: nomeGrupo, DIAS_MES: DIAS_MES,
     leilao: leilao, fatorParcelas: fatorParcelas, refPorCabeca: refPorCabeca,
     unidadeProvavel: unidadeProvavel, unidadeBase: unidadeBase, FAIXAS: FAIXAS, faixaPeso: faixaPeso, conferirFaixa: conferirFaixa
   };

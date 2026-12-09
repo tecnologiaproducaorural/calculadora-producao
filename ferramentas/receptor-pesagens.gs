@@ -5,8 +5,9 @@
  *   - pasta "Aplicativo - Pesagens" > uma pasta por fazenda > PDF da pesagem;
  *   - planilha "Registro de pesagens" (dentro de "Aplicativo - Pesagens"):
  *       aba "Pesagens": uma linha por pesagem, com o link do PDF;
- *       aba "Animais": uma linha por animal pesado.
+ *       aba "Animais": uma linha por animal pesado (com lote ou baia e raça).
  * Se a mesma pesagem chegar de novo (finalizada outra vez), o PDF e as linhas dela são trocados pelos novos.
+ * Colunas novas entram sempre no fim; numa planilha antiga, o cabeçalho é completado sozinho no próximo envio.
  *
  * Como publicar (uma vez, na conta Google da Produção):
  *   script.google.com > Novo projeto > colar este código > Salvar >
@@ -19,9 +20,10 @@ var PLANILHA = 'Registro de pesagens';
 var CHAVE = 'producao-pesagem-2026'; // a mesma do aplicativo (config.js). Não é senha: só evita envios por engano.
 
 var COLS_PESAGENS = ['Recebida em', 'Data da pesagem', 'Fazenda', 'Técnico', 'Destino', 'Balança', 'Hora início', 'Hora fim',
-  'Cabeças', 'Peso total (kg)', 'Média (kg)', 'Média (@)', 'Rendimento (%)', 'Arroba (R$/@)', 'Valor total (R$)', 'Lotes',
-  'PDF', 'Código da pesagem', 'Versão do app'];
-var COLS_ANIMAIS = ['Código da pesagem', 'Data da pesagem', 'Fazenda', 'Nº', 'Lote', 'Brinco / ID', 'Peso (kg)', 'Peso (@)', 'Observação'];
+  'Cabeças', 'Peso total (kg)', 'Média (kg)', 'Média (@)', 'Rendimento (%)', 'Arroba (R$/@)', 'Valor total (R$)', 'Lotes / baias',
+  'PDF', 'Código da pesagem', 'Versão do app', 'Separado por', 'Raças'];
+var COLS_ANIMAIS = ['Código da pesagem', 'Data da pesagem', 'Fazenda', 'Nº', 'Lote / baia', 'Brinco / ID', 'Peso (kg)', 'Peso (@)', 'Observação',
+  'Raça'];
 
 function doGet() {
   return json_({ ok: true, servico: 'Receptor de pesagens da Calculadora Produção' });
@@ -58,7 +60,12 @@ function pasta_(mae, nome) {
 
 function planilha_(raiz) {
   var it = raiz.getFilesByName(PLANILHA);
-  if (it.hasNext()) return SpreadsheetApp.open(it.next());
+  if (it.hasNext()) {
+    var existente = SpreadsheetApp.open(it.next());
+    cabecalho_(existente.getSheetByName('Pesagens'), COLS_PESAGENS);
+    cabecalho_(existente.getSheetByName('Animais'), COLS_ANIMAIS);
+    return existente;
+  }
   var ss = SpreadsheetApp.create(PLANILHA);
   DriveApp.getFileById(ss.getId()).moveTo(raiz);
   var a = ss.getSheets()[0];
@@ -73,11 +80,21 @@ function planilha_(raiz) {
   return ss;
 }
 
+/* Planilha criada por uma versão antiga: completa (ou corrige) a linha de títulos. */
+function cabecalho_(aba, cols) {
+  if (!aba) return;
+  var faixa = aba.getRange(1, 1, 1, cols.length), atual = faixa.getValues()[0] || [];
+  for (var i = 0; i < cols.length; i++) {
+    if (String(atual[i] == null ? '' : atual[i]) !== cols[i]) { faixa.setValues([cols]); faixa.setFontWeight('bold'); return; }
+  }
+}
+
 function registrarPesagem_(ss, d, link) {
   var aba = ss.getSheetByName('Pesagens');
   var r = d.resumo || {};
   var linha = [new Date(), d.data, d.fazenda, d.tecnico, d.destino, d.balanca, d.horaIni, d.horaFim,
-    r.cab, r.kgTot, r.mediaKg, r.mediaArr, d.rend, r.arroba, r.valorTot, r.lotes, link, d.id, d.versao].map(seguro_);
+    r.cab, r.kgTot, r.mediaKg, r.mediaArr, d.rend, r.arroba, r.valorTot, r.lotes, link, d.id, d.versao,
+    d.separar || 'Lote', r.racas].map(seguro_);
   var col = COLS_PESAGENS.indexOf('Código da pesagem') + 1;
   var n = aba.getLastRow();
   if (n > 1) {
@@ -107,7 +124,7 @@ function registrarAnimais_(ss, d) {
   var rend = Number(d.rend);
   var linhas = (d.animais || []).map(function (a) {
     var arr = rend > 0 && rend < 100 ? Math.round(a.peso * rend / 100 / 15 * 100) / 100 : '';
-    return [d.id, d.data, d.fazenda, a.n, a.lote, a.brinco, a.peso, arr, a.obs].map(seguro_);
+    return [d.id, d.data, d.fazenda, a.n, a.lote, a.brinco, a.peso, arr, a.obs, a.raca].map(seguro_);
   });
   if (linhas.length) aba.getRange(aba.getLastRow() + 1, 1, linhas.length, COLS_ANIMAIS.length).setValues(linhas);
 }
