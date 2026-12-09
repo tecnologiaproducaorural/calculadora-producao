@@ -25,6 +25,7 @@ igual(C.lerNumero(',5'), 0.5, 'só decimal');
 igual(Number.isNaN(C.lerNumero('')), true, 'vazio');
 igual(Number.isNaN(C.lerNumero('abc')), true, 'texto');
 igual(Number.isNaN(C.lerNumero('1,2,3')), true, 'duas vírgulas');
+igual([C.lerNumero('-6,25'), C.lerNumero('−6,25'), C.lerNumero('- 12')], [-6.25, -6.25, -12], 'negativo (deságio), com hífen ou sinal de menos');
 
 // ---------- compra: 10 garrotes de 360 kg, rendimento 50%, R$ 3.900/cab, arroba R$ 320 ----------
 const baseCompra = { A: 320, qtd: 10, peso: 360, pesoUn: 'kg', rend: 50, preco: 3900, precoUn: 'cab' };
@@ -81,6 +82,18 @@ igual([C.agioPreco({ A: 320, preco: 3900, precoUn: 'cab' }).ok, C.agioPreco({ re
   'sem ágio pelo preço: por cabeça, com o valor do animal, sem rendimento ou sem arroba do dia');
 igual(C.agioPreco({ A: 320, preco: 140, precoUn: 'kg', rend: 50 }).avisos.some(a => a.indexOf('muito grande') >= 0 && a.indexOf('peso') < 0), true,
   'aviso de unidade, sem falar do peso');
+// semáforo do ágio pela referência do mercado (Gustavo, 09/12/2026): comprando, até a referência verde, até 5 pontos acima
+// amarelo, mais que isso vermelho; vendendo, ao contrário
+igual([31.25, 40, 40.01, 45, 45.01].map(a => C.semaforoAgio(a, 40, true).cor), ['verde', 'verde', 'amarelo', 'amarelo', 'vermelho'],
+  'comprando com referência de 40%: 45% ainda é amarelo');
+igual([50, 40, 39.99, 35, 34.99].map(a => C.semaforoAgio(a, 40, false).cor), ['verde', 'verde', 'amarelo', 'amarelo', 'vermelho'],
+  'vendendo com referência de 40%: 35% ainda é amarelo');
+igual([-6.25, -10, -1.5].map(a => C.semaforoAgio(a, -6.25, true).cor), ['verde', 'verde', 'amarelo'], 'deságio: vaca com referência de −6,25%');
+igual(C.semaforoAgio(31.25, 40, true), { cor: 'verde', pontos: -8.75, banda: 5 }, 'pontos = ágio − referência');
+igual([C.semaforoAgio((464 / 320 - 1) * 100, 40, true).cor, C.semaforoAgio(40.004, 40, true).cor, C.semaforoAgio(45.004, 40, true).cor],
+  ['amarelo', 'verde', 'amarelo'], 'compara como aparece na tela (45,00% e 40,00%)');
+igual([C.semaforoAgio(31.25, NaN, true), C.semaforoAgio(NaN, 40, true), C.semaforoAgio(31.25, undefined, true)], [null, null, null],
+  'sem referência ou sem ágio: sem semáforo');
 // com o peso, a compra e a venda dão o mesmo preço por @ e o mesmo ágio
 c = C.compra(Object.assign({}, baseCompra, { preco: 14, precoUn: 'kg' }));
 perto(c.precoArr, 420, 1e-9, 'compra com peso: mesmo preço por @');

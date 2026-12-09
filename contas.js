@@ -13,7 +13,7 @@
 
   /* Lê número digitado do jeito brasileiro: "1.234,5", "452,5", "320.50", "1.200" (milhar). Texto inválido = NaN. */
   function lerNumero(txt) {
-    var s = String(txt == null ? '' : txt).replace(/[R$%@\s]/g, '');
+    var s = String(txt == null ? '' : txt).replace(/[R$%@\s]/g, '').replace(/−/g, '-'); // o sinal de menos do teclado vira hífen
     if (!s) return NaN;
     if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
     else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
@@ -61,6 +61,18 @@
     var sug = '';
     Object.keys(FAIXAS).forEach(function (k) { var g = FAIXAS[k]; if (g.sexo === f.sexo && kg >= g.min && kg < g.max) sug = k; });
     return { ok: false, sugestao: sug };
+  }
+
+  /* SEMÁFORO DO ÁGIO pela referência do mercado (Gustavo, 09/12/2026). Faixas fixas por categoria (ex.: bezerro verde
+     abaixo de 28%) não servem: o ágio anda com o ciclo (o do bezerro de desmama chegou a 46,1% em SP em out/2026, na Scot,
+     e a 41,3% no Cepea em ago/2026). Comprando: até a referência, verde; até BANDA_AGIO pontos acima, amarelo; mais que
+     isso, vermelho. Vendendo, ao contrário. Compara em 2 casas, como na tela. pontos = ágio − referência. */
+  var BANDA_AGIO = 5;
+  function semaforoAgio(agio, ref, compra) {
+    if (typeof agio !== 'number' || typeof ref !== 'number' || !isFinite(agio) || !isFinite(ref)) return null;
+    function r2(x) { return (x < 0 ? -1 : 1) * Math.round(Math.abs(x) * 100) / 100; }
+    var pontos = r2(r2(agio) - r2(ref)), pior = compra === false ? -pontos : pontos;
+    return { cor: pior <= 0 ? 'verde' : (pior <= BANDA_AGIO ? 'amarelo' : 'vermelho'), pontos: pontos, banda: BANDA_AGIO };
   }
 
   /* Referência por cabeça (na Compra e na Venda, o valor do animal digitado no alto, no lugar da arroba do dia).
@@ -396,7 +408,8 @@
     resumoPesagem: resumoPesagem, chaveLote: chaveLote, chaveRaca: chaveRaca, nomeGrupo: nomeGrupo, DIAS_MES: DIAS_MES,
     resultadoAbate: resultadoAbate, unidadeCarcaca: unidadeCarcaca,
     leilao: leilao, fatorParcelas: fatorParcelas, refPorCabeca: refPorCabeca,
-    unidadeProvavel: unidadeProvavel, unidadeBase: unidadeBase, FAIXAS: FAIXAS, faixaPeso: faixaPeso, conferirFaixa: conferirFaixa
+    unidadeProvavel: unidadeProvavel, unidadeBase: unidadeBase, FAIXAS: FAIXAS, faixaPeso: faixaPeso, conferirFaixa: conferirFaixa,
+    BANDA_AGIO: BANDA_AGIO, semaforoAgio: semaforoAgio
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Contas;
   else raiz.Contas = Contas;
