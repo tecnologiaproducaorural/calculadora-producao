@@ -10,14 +10,19 @@
     aba: 'agio',
     campos: {},
     un: {
-      'ag-papel': 'compra',
+      'ag-papel': 'compra', 'ag-kgUn': 'kg', 'ag-vpesoUn': 'arr', 'pa-consUn': 'pct',
       'l-cat': 'bezerro', 'l-lanceUn': 'cab',
       'lr-bezerroUn': 'arr', 'lr-bezerraUn': 'arr', 'lr-garroteUn': 'arr', 'lr-novilhaUn': 'arr',
       'lr-boiUn': 'arr', 'lr-vacaUn': 'arr', 'lr-touroUn': 'cab', 'lr-matrizUn': 'cab'
     }
   };
-  var ABAS = ['agio', 'leilao', 'pesagem'];
-  var SUF = { lance: { cab: 'por cab.', parc: 'por parcela', kg: 'por kg', arr: 'por @' } };
+  var ABAS = ['agio', 'leilao', 'pesagem', 'pasto'];
+  var SUF = {
+    lance: { cab: 'por cab.', parc: 'por parcela', kg: 'por kg', arr: 'por @' },
+    preco: { kg: 'por kg', arr: 'por @', cab: 'por cabeça' },
+    peso: { arr: '@', kg: 'kg' },
+    consumo: { pct: '% do PV', g: 'g' }
+  };
 
   function $(id) { return document.getElementById(id); }
   function ler(k, padrao) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : padrao; } catch (e) { return padrao; } }
@@ -108,17 +113,19 @@
     document.querySelectorAll('input[data-un="' + k + '"]').forEach(function (inp) { var ph = inp.getAttribute('data-ph-' + v); if (ph) inp.placeholder = ph; });
   }
   function ehCampoGeral(el) { return el && el.tagName === 'INPUT' && el.id && !el.hasAttribute('data-pz') && !el.hasAttribute('data-pzr'); }
-  /* Unidade automática (campos com data-auto): pelo valor digitado, o app marca por kg, por @ ou por cabeça.
+  /* Unidade automática (campos com data-auto): pelo valor digitado, o app marca por kg, por @ ou por cabeça (preço) ou,
+     com data-auto-regra="peso", @ ou kg vivo (peso na venda: abaixo de 60, @).
      Enquanto digita, só sobe (kg → @ → cabeça), para não ficar trocando a cada número; ao sair do campo, acerta de vez.
      Valor novo (o campo estava vazio ou foi trocado inteiro): a primeira tecla já escolhe, para cima ou para baixo
      ("14" vira por kg na hora, mesmo que antes estivesse por @). Se a pessoa toca na unidade, vale a escolha dela até
      apagar o campo. */
-  var ORDEM_UN = { kg: 0, arr: 1, cab: 2 };
+  var ORDEM_UN = { kg: 0, arr: 1, cab: 2 }, ORDEM_PESO = { arr: 0, kg: 1 };
   function unidadeAuto(inp, final) {
     var k = inp.getAttribute('data-auto');
     if (!k || est.unManual[k]) return false;
-    var u = Contas.unidadeProvavel(num(inp.id)), atual = est.un[k];
-    if (!u || u === atual || (!final && ORDEM_UN[u] < ORDEM_UN[atual])) return false;
+    var peso = inp.getAttribute('data-auto-regra') === 'peso', ordem = peso ? ORDEM_PESO : ORDEM_UN;
+    var u = peso ? Contas.unidadePeso(num(inp.id)) : Contas.unidadeProvavel(num(inp.id)), atual = est.un[k];
+    if (!u || u === atual || (!final && ordem[u] < ordem[atual])) return false;
     est.un[k] = u;
     var seg = document.querySelector('.seg[data-un="' + k + '"]'); if (seg) marcarSeg(seg);
     return true;
@@ -165,9 +172,10 @@
   function trocarAba(aba, inicio) {
     est.aba = ABAS.indexOf(aba) >= 0 ? aba : 'agio';
     ABAS.forEach(function (a) {
-      var on = a === est.aba, b = $('aba-' + a);
+      var on = a === est.aba, b = $('aba-' + a), pn = $('painel-' + a);
+      if (!b || !pn) return;
       b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1;
-      $('painel-' + a).hidden = !on;
+      pn.hidden = !on;
     });
     if (!inicio) { salvar(); window.scrollTo({ top: 0 }); }
     avisar('aba');

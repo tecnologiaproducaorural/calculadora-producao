@@ -354,5 +354,125 @@ igual(C.resultadoAbate(rp, { carcaca: '1.703,16', arroba: '320', bonif: '-200' }
 igual([C.unidadeCarcaca(1703.16, 3154), C.unidadeCarcaca(113.54, 3154), C.unidadeCarcaca(22.7, 3154), C.unidadeCarcaca(NaN, 3154)], ['kg', 'arr', '', ''],
   'peso de carcaça total: kg ou @ pelo valor');
 
+// ---------- melhorias de 14/12/2026: preço da reposição por kg, @ ou cabeça ----------
+let pr = C.precoReposicao(3500, 'cab', 210);
+igual(pr.ok && pr.un, 'cab', 'preço por cabeça');
+perto(pr.kg, 3500 / 210, 1e-9, 'por cabeça: kg = R$ 3.500 ÷ 210 kg = R$ 16,67');
+perto(pr.arr, 500, 1e-9, 'por cabeça: @ = R$ 500 (kg × 30)');
+igual(pr.cab, 3500, 'por cabeça: o valor digitado');
+pr = C.precoReposicao(500, 'arr', 210);
+igual([pr.un, pr.arr], ['arr', 500], 'preço por @');
+perto(pr.kg, 500 / 30, 1e-9, 'por @: kg = @ ÷ 30');
+perto(pr.cab, 3500, 1e-9, 'por @ com peso: R$ 500 × 7 @ = R$ 3.500');
+pr = C.precoReposicao(14, 'kg', 200);
+igual([pr.un, pr.kg, pr.arr, pr.cab], ['kg', 14, 420, 2800], 'por kg: @ = kg × 30; cabeça = kg × peso');
+igual(Number.isNaN(C.precoReposicao(14, 'kg', NaN).cab), true, 'por kg sem peso: sem valor por cabeça');
+igual(C.precoReposicao(3500, 'cab', NaN), { ok: false, falta: 'o peso médio' }, 'por cabeça sem peso: pede o peso médio');
+igual(C.precoReposicao(0, 'kg', 200).ok, false, 'sem preço');
+igual([C.unidadePeso(20), C.unidadePeso(59.9), C.unidadePeso(60), C.unidadePeso(540), C.unidadePeso(NaN)], ['arr', 'arr', 'kg', 'kg', ''],
+  'peso na venda: abaixo de 60 é @, de 60 para cima é kg vivo');
+
+// ---------- relação de troca (Scot: @ de boi por cabeça; Cepea/Farmnews: cabeças por boi de 20 @) ----------
+let rt = C.relacaoTroca(2800, 320);
+perto(rt.arrPorCab, 8.75, 1e-9, 'R$ 2.800 ÷ R$ 320 = 8,75 @ de boi gordo por cabeça');
+perto(rt.cabPorBoi, 20 / 8.75, 1e-9, 'um boi de 20 @ compra 2,29 cabeças');
+igual([rt.boi, C.relacaoTroca(0, 320), C.relacaoTroca(2800, NaN)], [20, null, null], 'boi de 20 @; sem valor ou sem arroba, nada');
+
+// ---------- diluição do ágio (o exemplo do vídeo: R$ 3.500 por 210 kg, arroba R$ 350, 12 meses) ----------
+let dl = C.diluicaoAgio(1050, 350, 12, 52);
+perto(dl.arr, 3, 1e-9, 'R$ 1.050 de ágio ÷ R$ 350 = 3 @ a mais');
+perto(dl.kg, 3 * 15 / 0.52, 1e-9, '3 @ com 52% de rendimento = 86,5 kg vivos');
+perto(dl.dias, 365.25, 1e-9, '12 meses = 365,25 dias');
+perto(dl.gDia, 3 * 15 / 0.52 / 365.25 * 1000, 1e-9, '237 g por dia');
+perto(dl.arrMes, 0.25, 1e-9, '0,25 @ por mês');
+perto(C.diluicaoAgio(1050, 350, 12, 50).kg, 90, 1e-9, 'com 50% (÷ 30): 90 kg');
+igual(C.diluicaoAgio(1050, 350, 12, NaN).rend, 52, 'rendimento em branco: 52%');
+igual(Number.isNaN(C.diluicaoAgio(1050, 350, NaN, 52).gDia), true, 'sem o tempo: sem gramas por dia');
+perto(C.diluicaoAgio(1050, 350, NaN, 52).arr, 3, 1e-9, 'sem o tempo: as @ a mais continuam');
+igual([C.diluicaoAgio(-200, 350, 12, 52), C.diluicaoAgio(1050, 0, 12, 52)], [null, null], 'deságio ou sem arroba: nada a diluir');
+// a conta que circula divide pelo preço do kg PAGO (R$ 16,67, já com o ágio) e dá 175 g: subestima
+igual(dl.gDia > 1050 / (3500 / 210) / 360 * 1000 * 1.3, true, 'a conta certa pede mais que os 175 g da conta pelo kg pago');
+
+// ---------- quanto posso pagar (Contas.compra com projeção, como a tela de Ágio chama) ----------
+c = C.compra({ A: 350, peso: 210, pesoUn: 'kg', rend: 50, preco: 3500 / 210, precoUn: 'kg',
+  proj: { peso: 20, pesoUn: 'arr', rend: 52, arroba: NaN, tempo: 12, tempoUn: 'mes', custo: 120, desc: 0, mort: 0 } });
+let pj = c.proj;
+igual(pj.ok, true, 'até a venda ok');
+perto(c.custoCab, 3500, 1e-6, 'compra R$ 3.500 por cabeça');
+perto(pj.bruto, 7000, 1e-9, 'venda: 20 @ × R$ 350');
+perto(pj.manut, 1440, 1e-9, 'custo: R$ 120 × 12 meses');
+perto(pj.lucro, 7000 - 3500 - 1440, 1e-6, 'lucro de R$ 2.060 por cabeça');
+perto(pj.arrProd, 13, 1e-9, '13 @ produzidas (20 − 7)');
+perto(pj.custoArrProd, 1440 / 13, 1e-9, 'custo da @ produzida');
+perto(pj.gmd, (20 * 15 / 0.52 - 210) / 365.25, 1e-9, 'GMD com 52% na venda');
+perto(pj.pmax, 5560, 1e-6, 'pode pagar até R$ 5.560 por cabeça (lucro zero)');
+perto(pj.pmax / 210, 5560 / 210, 1e-6, 'que é R$ 26,48 por kg');
+perto(pj.agioMax, (5560 / 2450 - 1) * 100, 1e-6, 'ágio máximo');
+c = C.compra({ A: 350, peso: 210, pesoUn: 'kg', rend: 50, preco: 16, precoUn: 'kg',
+  proj: { peso: 540, pesoUn: 'kg', rend: 54, arroba: 330, tempo: 12, tempoUn: 'mes', custo: NaN, desc: 0, mort: 0 } });
+perto(c.proj.arr, 540 * 0.54 / 15, 1e-9, 'peso na venda em kg vivo vira @ com o rendimento');
+perto(c.proj.bruto, 540 * 0.54 / 15 * 330, 1e-9, 'arroba na venda digitada');
+igual(c.proj.avisos.some(a => a.indexOf('Sem o custo por cabeça') >= 0), true, 'sem custo: avisa que o lucro fica maior que o real');
+
+// ---------- ganho de peso entre pesagens ----------
+const pAntes = { data: '2026-09-15', animais: [
+  { lote: '1', brinco: 'A1', peso: 300 }, { lote: '1', brinco: 'a2', peso: 310 }, { lote: '2', brinco: 'B1', peso: 250 },
+  { lote: '2', brinco: 'B2', peso: 260 }, { lote: '2', brinco: 'X', peso: 200 }, { lote: '2', brinco: 'X', peso: 210 }, { lote: '3', brinco: '', peso: 400 }] };
+const pAgora = { data: '2026-12-14', animais: [
+  { lote: '1', brinco: 'A1', peso: 354 }, { lote: '1', brinco: 'A2 ', peso: 300 }, { lote: '2', brinco: 'B1', peso: 295 },
+  { lote: '2', brinco: 'X', peso: 260 }, { lote: '4', brinco: 'N1', peso: 380 }] };
+let gp = C.ganhoPeso(pAntes, pAgora);
+igual([gp.ok, gp.dias, C.diasEntre('2026-09-15', '2026-12-14')], [true, 90, 90], '90 dias entre 15/09 e 14/12');
+perto(gp.antes.media, (300 + 310 + 250 + 260 + 200 + 210 + 400) / 7, 1e-9, 'média antes');
+perto(gp.agora.media, (354 + 300 + 295 + 260 + 380) / 5, 1e-9, 'média agora');
+perto(gp.gmd, (gp.agora.media - gp.antes.media) / 90, 1e-9, 'GMD pela média');
+igual(gp.lotes.map(l => l.chave), ['1', '2', '3', '4'], 'lotes das duas pesagens, em ordem');
+perto(gp.lotes[0].gmd, ((354 + 300) / 2 - 305) / 90, 1e-9, 'GMD do lote 1');
+igual([gp.lotes[2].agora, Number.isNaN(gp.lotes[2].gmd), gp.lotes[3].antes], [null, true, null], 'lote só numa das pesagens: sem GMD');
+igual([gp.pares.n, gp.pares.repetidos], [3, 1], '3 brincos nas duas (A1, A2, B1); o X repetido fica de fora');
+igual(gp.pares.lista.map(p => p.brinco), ['A2', 'B1', 'A1'], 'animais do menor para o maior ganho (brinco sem espaço e sem diferença de maiúscula)');
+perto(gp.pares.min.gmd, -10 / 90, 1e-9, 'A2 perdeu 10 kg');
+perto(gp.pares.max.gmd, 54 / 90, 1e-9, 'A1 ganhou 54 kg: 0,600 kg/dia');
+perto(gp.pares.gmd, (54 - 10 + 45) / 3 / 90, 1e-9, 'GMD médio dos animais pelo brinco');
+igual(gp.pares.perderam.map(p => p.brinco), ['A2'], 'quem perdeu peso');
+igual(C.ganhoPeso(pAgora, pAntes).ok, false, 'pesagem "anterior" depois desta: sem conta');
+igual(C.ganhoPeso({ data: '2026-12-14', animais: [] }, pAgora).ok, false, 'mesma data: sem conta');
+igual(C.ganhoPeso(pAntes, { data: '2026-12-14', animais: [] }), { ok: false, dias: 90, vazio: true }, 'sem animais pesados: sem conta');
+let ga = C.ganhoAnimal(pAntes, '2026-12-14', ' a1', 354);
+igual([ga.peso, ga.ganho, ga.dias], [300, 54, 90], 'na hora de pesar: o mesmo brinco na pesagem anterior');
+perto(ga.gmd, 0.6, 1e-9, '0,600 kg/dia');
+igual([C.ganhoAnimal(pAntes, '2026-12-14', 'X', 260), C.ganhoAnimal(pAntes, '2026-12-14', 'Z9', 260), C.ganhoAnimal(pAntes, '2026-12-14', '', 260)], [null, null, null],
+  'brinco repetido, que não existe ou vazio: nada');
+
+// ---------- lotação (UA = 450 kg) ----------
+let lt = C.lotacao({ cab: 100, peso: 360, area: 50, alvo: 2 });
+perto(lt.ua, 80, 1e-9, '100 cab. × 360 kg ÷ 450 = 80 UA');
+perto(lt.uaHa, 1.6, 1e-9, '80 UA ÷ 50 ha = 1,6 UA/ha');
+perto(lt.cabHa, 2, 1e-9, '2 cabeças por hectare');
+perto(lt.kgHa, 720, 1e-9, '720 kg por hectare');
+perto(lt.areaPrecisa, 40, 1e-9, 'com 2 UA/ha, o lote pede 40 ha');
+igual([lt.cabem, lt.sobra], [125, -25], 'com 2 UA/ha, cabem 125 desse peso em 50 ha: ainda cabem 25');
+igual([C.lotacao({ cab: 100, peso: 360 }).ok, C.lotacao({ cab: 100, peso: 360 }).uaHa], [true, undefined], 'sem área: sem UA/ha');
+igual(C.lotacao({ cab: 0, peso: 360 }).falta, ['o número de cabeças'], 'sem cabeças');
+igual(C.lotacao({ cab: 100, peso: 360, area: 2 }).avisos.length, 1, 'aviso: 40 UA/ha é muito');
+
+// ---------- suplementação ----------
+let sp = C.suplementacao({ cab: 100, peso: 360, cons: 0.1, consUn: 'pct', dias: 30, saco: 30, precoSaco: 90 });
+perto(sp.gCab, 360, 1e-9, '0,1% de 360 kg = 360 g por cabeça por dia');
+perto(sp.kgDia, 36, 1e-9, '36 kg por dia no lote');
+perto(sp.kgPeriodo, 1080, 1e-9, '1.080 kg em 30 dias');
+perto(sp.sacos, 36, 1e-9, '36 sacos de 30 kg');
+perto(sp.precoKg, 3, 1e-9, 'R$ 90 ÷ 30 kg = R$ 3,00 por kg');
+perto(sp.custoPeriodo, 3240, 1e-9, 'R$ 3.240 em 30 dias');
+perto(sp.custoCabDia, 1.08, 1e-9, 'R$ 1,08 por cabeça por dia');
+perto(sp.custoCabMes, 1.08 * 365.25 / 12, 1e-9, 'por cabeça por mês');
+sp = C.suplementacao({ cab: 50, cons: 80, consUn: 'g', saco: 25 });
+igual([sp.ok, sp.dias, sp.diasPadrao], [true, 30, true], 'em gramas não precisa do peso; período em branco = 30 dias');
+perto(sp.kgPeriodo, 120, 1e-9, '50 × 80 g × 30 dias = 120 kg');
+igual([sp.sacosCheios, Number.isNaN(sp.pctPv), sp.custoPeriodo], [5, true, undefined], '4,8 sacos = 5 sacos; sem preço, sem custo');
+igual(C.suplementacao({ cab: 50, peso: 300, cons: 100, consUn: 'pct' }).avisos.length, 1, 'aviso: 100% do peso vivo');
+igual(C.suplementacao({ cab: 50, peso: 300, cons: 0.5, consUn: 'g' }).avisos.length, 1, 'aviso: 0,5 g por cabeça');
+igual(C.suplementacao({ cab: 50, cons: 0.1, consUn: 'pct' }).falta, ['o peso médio'], 'em % do peso precisa do peso médio');
+
 console.log(falhas ? `${falhas} de ${n} testes FALHARAM` : `OK: ${n} testes das contas passaram`);
 process.exit(falhas ? 1 : 0);
