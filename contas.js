@@ -403,7 +403,157 @@
     return '';
   }
 
+  /* ================= Melhorias de 14/12/2026 (pedido do Gustavo) ================= */
+
+  /* PREÇO DA REPOSIÇÃO na tela de Ágio: por kg vivo, por @ (50%: @ = kg × 30) ou por cabeça (preço do kg = valor ÷ peso
+     médio). Devolve o preço por kg, por @ e por cabeça (por cabeça só com o peso). Por cabeça sem o peso: ok = false. */
+  function precoReposicao(v, un, peso) {
+    if (!pos(v)) return { ok: false };
+    if (un === 'cab') {
+      if (!pos(peso)) return { ok: false, falta: 'o peso médio' };
+      return { ok: true, un: 'cab', kg: v / peso, arr: v / peso * 30, cab: v };
+    }
+    if (un === 'arr') return { ok: true, un: 'arr', kg: v / 30, arr: v, cab: pos(peso) ? v * peso / 30 : NaN };
+    return { ok: true, un: 'kg', kg: v, arr: v * 30, cab: pos(peso) ? v * peso : NaN };
+  }
+
+  /* Peso na venda: em @ por cabeça (carcaça) ou em kg vivo, pelo valor digitado: abaixo de 60, @; de 60 para cima, kg. */
+  function unidadePeso(v) { if (!pos(v)) return ''; return v < 60 ? 'arr' : 'kg'; }
+
+  /* RELAÇÃO DE TROCA: quantas @ de boi gordo pagam uma cabeça de reposição (valor por cabeça ÷ arroba do boi, como nas
+     tabelas da Scot) e quantas cabeças um boi gordo de 20 @ compra (como no Cepea/Farmnews). */
+  var BOI_TROCA = 20;
+  function relacaoTroca(valorCab, A) {
+    if (!pos(valorCab) || !pos(A)) return null;
+    var arr = valorCab / A;
+    return { arrPorCab: arr, boi: BOI_TROCA, cabPorBoi: BOI_TROCA / arr };
+  }
+
+  /* DILUIÇÃO DO ÁGIO: o ágio pago por cabeça (R$) só volta em arrobas a mais na venda. @ a mais = ágio ÷ arroba da venda;
+     em kg vivo, com o rendimento na venda (@ × 15 ÷ rendimento); por dia, no tempo até a venda (meses × 30,44 dias).
+     Não conta o custo de produzir essas arrobas (a projeção conta). Ex.: R$ 1.050 ÷ R$ 350 = 3 @ = 86,5 kg vivos com 52%
+     = 237 g por dia em 12 meses. (Conta errada que circula: dividir o ágio pelo preço do kg PAGO, que já tem o ágio.) */
+  var REND_VENDA = 52; // rendimento de carcaça na venda quando o campo fica em branco
+  function diluicaoAgio(agioCab, Av, meses, rendVenda) {
+    if (!pos(agioCab) || !pos(Av)) return null;
+    var r = rendOk(rendVenda) ? rendVenda : REND_VENDA, arr = agioCab / Av, kg = arr * 15 / (r / 100);
+    var m = pos(meses) ? meses : NaN, dias = m * DIAS_MES;
+    return { arr: arr, kg: kg, rend: r, meses: m, dias: dias, arrMes: arr / m, gDia: kg / dias * 1000 };
+  }
+
+  /* GANHO DE PESO ENTRE DUAS PESAGENS: GMD = (peso agora − peso antes) ÷ dias entre as datas. Pela média do total e de cada
+     lote (ou baia) e, animal por animal, pelo brinco (o mesmo brinco nas duas; brinco repetido numa delas fica de fora,
+     porque não dá para saber qual é qual). antes e agora = { data: 'aaaa-mm-dd', animais: [{ lote, brinco, peso }] }. */
+  function diasEntre(d1, d2) {
+    var a = /^(\d{4})-(\d{2})-(\d{2})/.exec(d1 || ''), b = /^(\d{4})-(\d{2})-(\d{2})/.exec(d2 || '');
+    if (!a || !b) return NaN;
+    return Math.round((Date.UTC(+b[1], +b[2] - 1, +b[3]) - Date.UTC(+a[1], +a[2] - 1, +a[3])) / 86400000);
+  }
+  function juntarPesagem(p) {
+    var o = { cab: 0, kgTot: 0, lotes: {}, ordem: [], brincos: {}, repetidos: {} };
+    ((p && p.animais) || []).forEach(function (an) {
+      if (!an || !pos(an.peso)) return;
+      o.cab++; o.kgTot += an.peso;
+      var k = chaveLote(an.lote);
+      if (!o.lotes.hasOwnProperty(k)) { o.lotes[k] = { chave: k, lote: String(an.lote == null ? '' : an.lote).trim(), cab: 0, kgTot: 0 }; o.ordem.push(k); }
+      o.lotes[k].cab++; o.lotes[k].kgTot += an.peso;
+      var b = chaveLote(an.brinco);
+      if (!b) return;
+      if (o.brincos.hasOwnProperty(b)) o.repetidos[b] = true;
+      else o.brincos[b] = { brinco: String(an.brinco).trim(), lote: String(an.lote == null ? '' : an.lote).trim(), peso: an.peso };
+    });
+    o.media = o.cab ? o.kgTot / o.cab : NaN;
+    return o;
+  }
+  function ganhoPeso(antes, agora) {
+    var dias = diasEntre(antes && antes.data, agora && agora.data);
+    if (!(dias > 0)) return { ok: false, dias: dias };
+    var x = juntarPesagem(antes), y = juntarPesagem(agora);
+    if (!x.cab || !y.cab) return { ok: false, dias: dias, vazio: true };
+    var o = { ok: true, dias: dias, antes: { cab: x.cab, media: x.media }, agora: { cab: y.cab, media: y.media } };
+    o.ganho = y.media - x.media; o.gmd = o.ganho / dias;
+    function med(l) { return l ? { cab: l.cab, media: l.kgTot / l.cab } : null; }
+    var chaves = y.ordem.concat(x.ordem.filter(function (k) { return !y.lotes.hasOwnProperty(k); }));
+    o.lotes = chaves.map(function (k) {
+      var a = med(x.lotes[k]), b = med(y.lotes[k]);
+      var l = { chave: k, lote: (y.lotes[k] || x.lotes[k]).lote, antes: a, agora: b, ganho: NaN, gmd: NaN };
+      if (a && b) { l.ganho = b.media - a.media; l.gmd = l.ganho / dias; }
+      return l;
+    }).sort(ordemLote);
+    var pares = [];
+    Object.keys(y.brincos).forEach(function (b) {
+      if (y.repetidos[b] || x.repetidos[b] || !x.brincos.hasOwnProperty(b)) return;
+      var a = x.brincos[b], c = y.brincos[b], g = c.peso - a.peso;
+      pares.push({ brinco: c.brinco, lote: c.lote, antes: a.peso, agora: c.peso, ganho: g, gmd: g / dias });
+    });
+    pares.sort(function (p, q) { return p.gmd - q.gmd || p.brinco.localeCompare(q.brinco, 'pt-BR', { numeric: true }); });
+    var rep = Object.keys(x.repetidos);
+    Object.keys(y.repetidos).forEach(function (b) { if (rep.indexOf(b) < 0) rep.push(b); });
+    o.pares = { n: pares.length, lista: pares, repetidos: rep.length, perderam: pares.filter(function (p) { return p.ganho < 0; }) };
+    if (pares.length) {
+      o.pares.gmd = pares.reduce(function (s, p) { return s + p.gmd; }, 0) / pares.length;
+      o.pares.ganho = o.pares.gmd * dias;
+      o.pares.min = pares[0]; o.pares.max = pares[pares.length - 1];
+    }
+    return o;
+  }
+  /* O mesmo animal (pelo brinco) numa pesagem anterior: { peso, ganho, dias, gmd } ou null (sem brinco, brinco repetido ou
+     datas fora de ordem). Para mostrar o ganho na hora de pesar. */
+  function ganhoAnimal(antes, dataAgora, brinco, pesoAgora) {
+    var b = chaveLote(brinco), dias = diasEntre(antes && antes.data, dataAgora);
+    if (!b || !(dias > 0) || !pos(pesoAgora)) return null;
+    var achados = ((antes && antes.animais) || []).filter(function (an) { return an && pos(an.peso) && chaveLote(an.brinco) === b; });
+    if (achados.length !== 1) return null;
+    var g = pesoAgora - achados[0].peso;
+    return { peso: achados[0].peso, ganho: g, dias: dias, gmd: g / dias };
+  }
+
+  /* LOTAÇÃO: unidade animal (UA) = 450 kg de peso vivo. UA = cabeças × peso médio ÷ 450; UA/ha = UA ÷ área.
+     Com a lotação desejada (UA/ha): quantas cabeças desse peso cabem na área e quanta área o lote pede. */
+  var UA_KG = 450;
+  function lotacao(e) {
+    var falta = [];
+    if (!pos(e.cab)) falta.push('o número de cabeças');
+    if (!pos(e.peso)) falta.push('o peso médio');
+    if (falta.length) return { ok: false, falta: falta };
+    var ua = e.cab * e.peso / UA_KG;
+    var o = { ok: true, avisos: [], ua: ua, uaCab: e.peso / UA_KG, kgTot: e.cab * e.peso };
+    if (pos(e.area)) { o.area = e.area; o.uaHa = ua / e.area; o.cabHa = e.cab / e.area; o.kgHa = o.kgTot / e.area; }
+    if (pos(e.alvo)) {
+      o.alvo = e.alvo; o.areaPrecisa = ua / e.alvo;
+      if (pos(e.area)) { o.cabem = Math.floor(e.alvo * e.area / o.uaCab + 1e-9); o.sobra = e.cab - o.cabem; }
+    }
+    if (e.peso < 30 || e.peso > 1300) o.avisos.push('Peso médio de ' + nf(e.peso, 0) + ' kg está fora do comum. Confira.');
+    if (pos(o.uaHa) && o.uaHa > 20) o.avisos.push(nf(o.uaHa, 1) + ' UA por hectare é muito. Confira a área (em hectares).');
+    return o;
+  }
+
+  /* SUPLEMENTAÇÃO: consumo por cabeça por dia em % do peso vivo ou em gramas; o lote por dia e no período (30 dias se em
+     branco); sacos e custo. e = { cab, peso, cons, consUn: 'pct' | 'g', dias, saco (kg), precoSaco (R$) } */
+  function suplementacao(e) {
+    var falta = [], pct = e.consUn !== 'g';
+    if (!pos(e.cab)) falta.push('o número de cabeças');
+    if (pct && !pos(e.peso)) falta.push('o peso médio');
+    if (!pos(e.cons)) falta.push('o consumo');
+    if (falta.length) return { ok: false, falta: falta };
+    var gCab = pct ? e.peso * e.cons / 100 * 1000 : e.cons, dias = pos(e.dias) ? e.dias : 30;
+    var o = { ok: true, avisos: [], gCab: gCab, kgDia: e.cab * gCab / 1000, dias: dias, diasPadrao: !pos(e.dias),
+      pctPv: pos(e.peso) ? gCab / 1000 / e.peso * 100 : NaN };
+    o.kgPeriodo = o.kgDia * dias;
+    if (pos(e.saco)) { o.saco = e.saco; o.sacosDia = o.kgDia / e.saco; o.sacos = o.kgPeriodo / e.saco; o.sacosCheios = Math.ceil(o.sacos - 1e-9); }
+    if (pos(e.saco) && pos(e.precoSaco)) {
+      o.precoKg = e.precoSaco / e.saco; o.custoDia = o.kgDia * o.precoKg; o.custoPeriodo = o.kgPeriodo * o.precoKg;
+      o.custoCabDia = gCab / 1000 * o.precoKg; o.custoCabMes = o.custoCabDia * DIAS_MES;
+    }
+    if (pct && e.cons > 5) o.avisos.push('Consumo de ' + nf(e.cons, 1) + '% do peso vivo por dia é muito. Confira: não é em gramas por cabeça?');
+    if (!pct && e.cons < 10) o.avisos.push(nf(e.cons, 1) + ' g por cabeça por dia é muito pouco. Confira: não é em % do peso vivo?');
+    return o;
+  }
+
   var Contas = {
+    precoReposicao: precoReposicao, unidadePeso: unidadePeso, BOI_TROCA: BOI_TROCA, relacaoTroca: relacaoTroca,
+    REND_VENDA: REND_VENDA, diluicaoAgio: diluicaoAgio, diasEntre: diasEntre, ganhoPeso: ganhoPeso, ganhoAnimal: ganhoAnimal,
+    UA_KG: UA_KG, lotacao: lotacao, suplementacao: suplementacao,
     lerNumero: lerNumero, fatorPrazo: fatorPrazo, animal: animal, compra: compra, venda: venda, agioPreco: agioPreco, fatorKgArroba: fatorKgArroba,
     resumoPesagem: resumoPesagem, chaveLote: chaveLote, chaveRaca: chaveRaca, nomeGrupo: nomeGrupo, DIAS_MES: DIAS_MES,
     resultadoAbate: resultadoAbate, unidadeCarcaca: unidadeCarcaca,

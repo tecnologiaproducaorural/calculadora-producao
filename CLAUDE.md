@@ -15,13 +15,15 @@ Quem usa: técnicos e clientes da Produção, no celular, muitas vezes no curral
 1. `npm install && npm test` (contas e receptor do Drive)
 2. `node ferramentas/montar.js site` (monta e confere referências, ícones, sintaxe e marcadores)
 3. `python3 testes/telas_test.py site testes/saida` (telas, PDF, dados salvos, sem internet e atualização; precisa
-   de Playwright e Chrome). Olhar as imagens em `testes/saida` e o PDF gerado.
+   de Playwright e Chrome). Olhar as imagens em `testes/saida` e o PDF gerado. Os testes de tela das melhorias de
+   14/12/2026 ficam em `testes/telas_melhorias.py` (chamados por `telas_test.py`); cada arquivo fica abaixo de 64 KB.
 Se algo falhar, corrigir antes de publicar. Conta nova: teste novo em `testes/contas.test.js`, com o valor calculado à mão.
 
 ## Estrutura
 - `index.html`: telas e estilos. `app.js`: base (dados salvos, abas, arroba do dia, instalação, atualização, avisos).
-- `calc.js`: tela de ágio. `leilao.js`: leilão. `pesagem.js`: pesagem. `pdf.js`: PDFs da pesagem e do
-  leilão (jsPDF, feitos no celular). Ordem das abas: Ágio, Leilão, Pesagem (`ABAS` em `app.js`).
+- `calc.js`: tela de ágio. `leilao.js`: leilão. `pesagem.js`: pesagem. `pasto.js`: lotação e suplementação.
+  `pdf.js`: PDFs da pesagem e do leilão (jsPDF, feitos no celular). Ordem das abas: Ágio, Leilão, Pesagem, Pasto
+  (`ABAS` em `app.js`).
 - `contas.js`: todas as contas, sem tela (testadas em `testes/contas.test.js`). `sw.js`: sem internet + atualização.
 - `envio.js` + `config.js`: cada pesagem finalizada vai sozinha para o Google Drive da Produção (fila no celular quando
   está sem internet). O receptor é `ferramentas/receptor-pesagens.gs`, publicado como App da Web (Apps Script) na conta
@@ -70,6 +72,32 @@ Se algo falhar, corrigir antes de publicar. Conta nova: teste novo em `testes/co
   estava digitada. O botão ± troca o sinal (deságio): o teclado de números do iPhone não tem o menos, e `lerNumero`
   aceita o hífen e o sinal −. Peso médio (`ag-peso`, opcional): valor por cabeça = peso × preço do kg; ágio por cabeça =
   (valor da @ − arroba do dia) × peso ÷ 30.
+- Melhorias do Gustavo, 14/12/2026 (pedido: "vamos fazer todas essas"):
+  - Preço no Ágio por kg vivo, por @ ou por cabeça (`ag-kgUn`, unidade automática como nas referências do Leilão;
+    `Contas.precoReposicao`): por @, kg = @ ÷ 30; por cabeça, kg = valor ÷ peso médio (sem o peso, pede o peso). O campo
+    continua `ag-kg` (dados salvos de antes valem).
+  - Data da referência: `est.agioRefsData` guarda, por categoria ('_' = sem categoria), quando a referência foi digitada
+    (ao digitar e no ±; trocar de categoria não muda). Com mais de 30 dias (`REF_DIAS`), aviso em laranja para conferir.
+    Referências de antes desta versão contam a partir do primeiro dia em que o app abriu com ela.
+  - Relação de troca (`Contas.relacaoTroca`, com o peso médio): valor por cabeça ÷ arroba do dia = @ de boi gordo por
+    cabeça (tabelas da Scot); um boi gordo de 20 @ (`BOI_TROCA`, como no Cepea/Farmnews) compra 20 ÷ isso.
+  - "Até a venda" (só comprando; `#d-ag-venda`): tempo (meses), peso na venda (@ ou kg vivo, `ag-vpesoUn`: abaixo de 60
+    é @, `Contas.unidadePeso`), custo por cabeça por mês, arroba na venda (vazio = a do dia) e rendimento na venda (vazio
+    = 52%, `Contas.REND_VENDA`). Diluição do ágio (`Contas.diluicaoAgio`): ágio por cabeça ÷ arroba da venda = @ a mais;
+    em kg vivo com o rendimento; por dia no tempo (R$ 1.050 ÷ R$ 350 = 3 @ = 86,5 kg = 237 g/dia em 12 meses). NÃO
+    dividir pelo preço do kg pago (já tem o ágio): é a conta errada de um app que circulou (dava 175 g/dia). Quanto posso
+    pagar: `Contas.compra` com `proj` (a projeção antiga, testada): venda − custo × meses = máximo por cabeça (lucro zero);
+    ÷ peso médio = por kg; também lucro, @ produzidas, custo da @ produzida e GMD.
+  - Ganho de peso na Pesagem (`Contas.ganhoPeso`, `#d-pz-gmd`): compara com uma pesagem do histórico (`p.comparar` = id ou
+    'nenhuma'; sem escolha, a última da mesma fazenda com data anterior, comparando o nome sem acento e sem maiúscula).
+    GMD = (peso agora − peso antes) ÷ dias entre as datas: pela média do total e de cada lote/baia e, animal por animal,
+    pelo brinco (repetido numa das duas fica de fora). Ao pesar, mostra o ganho do animal (`Contas.ganhoAnimal`). Ao
+    finalizar, a comparação sugerida fica gravada; o PDF leva o quadro "GANHO DE PESO DESDE ...". O envio ao Drive não muda.
+  - Aba Pasto (`pasto.js`): lotação (`Contas.lotacao`, UA = 450 kg; UA/ha; com a lotação desejada, quantas cabeças cabem
+    e a área que o lote pede) e suplementação (`Contas.suplementacao`: consumo em % do peso vivo ou g por cabeça por dia,
+    kg por dia e no período, 30 dias se em branco, sacos e custo). Cabeças e peso podem vir da pesagem aberta.
+  - Valores padrão para a Produção confirmar: rendimento na venda 52%, boi de 20 @ na relação de troca, UA de 450 kg,
+    aviso da referência com 30 dias.
 - Pesagem: mesmas contas da planilha "Pesagem_Embarque" (aba Resumo): @ = kg × rendimento ÷ 15; valor = @ × arroba.
   O PDF termina com uma linha só, "Pesado e revisado por <técnico>." (nome preenchido nos dados da pesagem). Sem linhas
   de assinatura e sem assinatura do motorista (pedido do Gustavo, 08/12/2026).
