@@ -13,6 +13,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from playwright.sync_api import sync_playwright
+from telas_melhorias import agio_novidades, ganho_de_peso, pasto  # melhorias de 14/12/2026
 
 SITE = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'site')
 SAIDA = os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else 'testes/saida')
@@ -131,7 +132,7 @@ try:
 
         # ---------------- ÁGIO: só o preço do kg vivo e a arroba do dia (Geraldo e Gustavo, 09/12/2026) ----------------
         abas = [x.strip() for x in page.locator('nav.abas button').all_inner_texts()]
-        ok(abas == ['Ágio', 'Leilão', 'Pesagem'], 'abas: Ágio, Leilão e Pesagem', str(abas))
+        ok(abas == ['Ágio', 'Leilão', 'Pesagem', 'Pasto'], 'abas: Ágio, Leilão, Pesagem e Pasto', str(abas))
         ok(page.is_visible('#painel-agio') and texto(page, '#agio-res') == '', 'abre no Ágio, sem resultado enquanto o kg vivo está vazio')
         page.fill('#ag-kg', '14')
         ok('Preencha a arroba do dia' in texto(page, '#agio-res'), 'sem a arroba do dia: pede a arroba', texto(page, '#agio-res'))
@@ -177,7 +178,10 @@ try:
         page.fill('#ag-kg', '10')
         ok('Deságio de 6,25%' in texto(page, '#agio-res'), 'deságio: R$ 10,00 × 30 = R$ 300,00', texto(page, '#agio-res'))
         page.fill('#ag-kg', '300')
-        ok('fora do comum' in texto(page, '#agio-res'), 'kg vivo de R$ 300: avisa que parece outra unidade', texto(page, '#agio-res'))
+        ok(page.get_attribute('[data-un="ag-kgUn"] button[data-v="arr"]', 'aria-pressed') == 'true' and 'Deságio de 6,25%' in texto(page, '#agio-res'),
+           'R$ 300 é reconhecido como preço por @ (deságio de 6,25%)', texto(page, '#agio-res'))
+        page.fill('#ag-kg', '70')
+        ok('fora do comum' in texto(page, '#agio-res'), 'kg vivo de R$ 70: avisa que está fora do comum', texto(page, '#agio-res'))
         page.fill('#ag-kg', '14')
         page.fill('#arrobaDia', '3.840')
         ok(texto(page, '#arroba-rot') == 'Valor do animal' and 'digite lá a arroba do dia' in texto(page, '#agio-res'), 'valor do animal no alto: o ágio pede a arroba do dia',
@@ -222,6 +226,7 @@ try:
         tx = page.evaluate('App.Calc.texto()')
         ok('Calculadora Produção · Ágio · Bezerro' in tx and 'Peso médio: 200 kg · valor por cabeça R$ 2.800,00 · ágio por cabeça R$ 666,67' in tx
            and 'Semáforo: verde (bom para comprar): R$ 0,93 por kg abaixo da referência de 40% (8,75 pontos)' in tx and '\xa0' not in tx, 'texto do Compartilhar', tx)
+        agio_novidades(page, ok, texto, SAIDA)  # testes/telas_melhorias.py
         ok(page.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), 'ágio: sem rolagem para o lado')
         page.evaluate('window.scrollTo(0,0)')
         page.screenshot(path=os.path.join(SAIDA, 'agio.png'))
@@ -358,6 +363,9 @@ try:
         page.fill('#lr-touro', '')
         page.click('#aba-agio')
         ok(page.is_hidden('#d-l-ref'), 'referências só no leilão')
+
+        # ---------------- PASTO: lotação e suplementação (testes/telas_melhorias.py) ----------------
+        pasto(page, ok, texto, SAIDA)
 
         # ---------------- PESAGEM (pesos da planilha Pesagem_Embarque_Palmeiras) ----------------
         page.click('#aba-pesagem')
@@ -707,9 +715,12 @@ try:
         tocar_enviar_agora(page)
         ok(esperar(lambda: page.is_hidden('#pendentes'), 25), 'enviou as pendentes do histórico grande')
 
+        # ---------------- ganho de peso entre pesagens (testes/telas_melhorias.py) ----------------
+        ganho_de_peso(page, ok, texto, SAIDA)
+
         # tela estreita (celular pequeno)
         page.set_viewport_size({'width': 360, 'height': 740})
-        for aba in ['agio', 'leilao', 'pesagem']:
+        for aba in ['agio', 'leilao', 'pesagem', 'pasto']:
             page.click('#aba-' + aba)
             ok(page.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), 'sem rolagem para o lado em 360px: ' + aba)
         page.evaluate("document.getElementById('d-pz-dados').open = true")
