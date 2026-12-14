@@ -2,6 +2,7 @@
    Logo: só a da Produção. Pesagem: mesmo conteúdo da planilha "Pesagem_Embarque" (dados, resumo geral, por lote ou por
    baia, por raça quando há mais de uma, e pesagem individual) e, no fim, "Pesado e revisado por <técnico>.".
    Com o resultado do abate lançado, entra também o quadro "RESULTADO DO ABATE" (rendimento real e valor da venda).
+   Comparada com uma pesagem anterior, entra o quadro "GANHO DE PESO DESDE ..." (GMD por lote ou baia e pelo brinco).
    Leilão: lotes arrematados ou vendidos, com total. */
 (function () {
   'use strict';
@@ -159,6 +160,35 @@
       }
       if (comRaca && r.racas.length > 1) {
         porGrupo('POR RAÇA', 'Raça', r.racas, function (x) { return x.chave ? x.raca : 'Sem raça informada'; }, null);
+      }
+
+      // ganho de peso desde a pesagem comparada (GMD), quando há uma (escolhida na tela ou a última da mesma fazenda)
+      var cmp = A.Pesagem && A.Pesagem.comparacao ? A.Pesagem.comparacao(p) : null;
+      if (cmp) {
+        var gg = cmp.g;
+        var sk = function (x, d) { return isFinite(x) ? (x > 0 ? '+' : (x < 0 ? '-' : '')) + nf(Math.abs(x), d) : '-'; };
+        var mc = function (m) { return m ? nf(m.media, 1) + ' (' + m.cab + ')' : '-'; };
+        y = titulo('GANHO DE PESO DESDE ' + A.dataBR(cmp.c.data) + ' (' + gg.dias + ' DIAS)', y);
+        var corpoG = [];
+        if (gg.lotes.length > 1 || (gg.lotes[0] && gg.lotes[0].chave)) {
+          gg.lotes.forEach(function (l) { corpoG.push([l.chave ? g.Nome + ' ' + l.lote : 'Sem ' + g.nome, mc(l.antes), mc(l.agora), sk(l.ganho, 1), sk(l.gmd, 3)]); });
+        }
+        if (gg.pares.n) corpoG.push(['Mesmo brinco (' + gg.pares.n + (gg.pares.n === 1 ? ' animal)' : ' animais)'), '', '', sk(gg.pares.ganho, 1), sk(gg.pares.gmd, 3)]);
+        y = tabela(doc, Object.assign({}, base, {
+          startY: y, head: [['', 'Média antes, kg (cab.)', 'Média agora, kg (cab.)', 'Ganho (kg)', 'GMD (kg/dia)']], body: corpoG,
+          foot: [['Total', mc(gg.antes), mc(gg.agora), sk(gg.ganho, 1), sk(gg.gmd, 3)]], showFoot: 'lastPage',
+          footStyles: { fillColor: CREME, textColor: ESCURO, fontStyle: 'bold' },
+          didParseCell: function (d) { d.cell.styles.halign = d.column.index === 0 ? 'left' : 'right'; }
+        })) + 3;
+        var perd = gg.pares.perderam;
+        if (perd.length) {
+          var tp = 'Perderam peso: ' + perd.slice(0, 30).map(function (q) { return 'brinco ' + q.brinco + ' (' + sk(q.ganho, 1) + ' kg)'; }).join(', ') +
+            (perd.length > 30 ? ' e mais ' + (perd.length - 30) : '') + '.';
+          var lp = doc.splitTextToSize(tp, W - 2 * M);
+          doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor.apply(doc, CINZA);
+          doc.text(lp, M, y + 2); y += lp.length * 3.8 + 2;
+        }
+        y += 4;
       }
 
       // pesagem individual (coluna Raça só quando alguma raça foi escrita)

@@ -1,7 +1,9 @@
 /* Tela de PESAGEM: lote (a pasto) ou baia (confinamento), raça, brinco, peso e observação; contagem e médias por lote ou
    baia; valor com a arroba do dia; finalizar gera o PDF (pdf.js). Mesmas contas da planilha "Pesagem_Embarque"
    (aba Resumo). Tudo fica salvo no celular; a pesagem finalizada vai sozinha para o Drive da Produção (envio.js).
-   Depois do abate, o resultado do frigorífico (peso de carcaça, @ vendida, bonificação) é lançado na pesagem finalizada. */
+   Depois do abate, o resultado do frigorífico (peso de carcaça, @ vendida, bonificação) é lançado na pesagem finalizada.
+   Ganho de peso (14/12/2026): comparada com uma pesagem anterior (escolhida ou a última da mesma fazenda), mostra o GMD
+   do total, de cada lote ou baia e de cada animal pelo brinco; ao pesar, já mostra o ganho do animal (Contas.ganhoPeso). */
 (function () {
   'use strict';
   var A = window.App, $ = A.$, nf = A.nf, brl = A.brl, esc = A.esc;
@@ -34,6 +36,7 @@
     p.animais = p.animais.filter(function (a) { return a && typeof a.peso === 'number' && a.peso > 0; });
     p.animais.forEach(function (a, i) { a.n = i + 1; a.lote = a.lote || ''; a.raca = a.raca || ''; a.brinco = a.brinco || ''; a.obs = a.obs || ''; });
     if (p.abate && typeof p.abate !== 'object') delete p.abate;
+    if (p.comparar != null && typeof p.comparar !== 'string') delete p.comparar;
     return p;
   }
   function grupo() { return Contas.nomeGrupo(pz.separar); }
@@ -127,6 +130,7 @@
     pendente = null;
     marcarAlterada();
     if (!pz.horaIni) pz.horaIni = A.hora();
+    var cmp = brinco ? comparada() : null, ga = cmp ? Contas.ganhoAnimal(cmp, pz.data, brinco, peso) : null;
     var an = { n: pz.animais.length + 1, lote: lote, raca: raca, brinco: brinco, peso: peso, obs: obs, t: Date.now() };
     pz.animais.push(an);
     pz.rascunho = rascVazio(lote, raca); // lote (ou baia) e raça continuam para o próximo animal
@@ -135,7 +139,9 @@
     ultimoAdd = an.t;
     render();
     msg('', '<span class="ok">Nº ' + an.n + ' adicionado: ' + (lote ? grupo().nome + ' ' + esc(lote) + ' · ' : '') + (raca ? esc(raca) + ' · ' : '') + nf(peso, 1) + ' kg' +
-      (isFinite(arrDe(peso)) ? ' (' + nf(arrDe(peso)) + ' @)' : '') + '</span><button type="button" id="pz-desfazer">Desfazer</button>');
+      (isFinite(arrDe(peso)) ? ' (' + nf(arrDe(peso)) + ' @)' : '') + '</span>' +
+      (ga ? ' <span class="' + (ga.ganho < 0 ? 'err' : 'ok') + '">' + (ga.ganho < 0 ? 'Perdeu ' : 'Ganhou ') + nf(Math.abs(ga.ganho), 1) + ' kg em ' + ga.dias + ' dias (' + sinalKg(ga.gmd, 3) + ' kg/dia).</span>' : '') +
+      '<button type="button" id="pz-desfazer">Desfazer</button>');
     if (navigator.vibrate) { try { navigator.vibrate(30); } catch (e) { /* sem vibração */ } }
     focoPeso();
   }
@@ -199,6 +205,98 @@
     atualizarRacas();
     renderBotoesRaca();
     $('pz-finalizar').disabled = !r.cab;
+    renderGmd();
+  }
+
+  /* ---------- ganho de peso: comparar com uma pesagem anterior (GMD) ---------- */
+  function sinalKg(x, d) { return isFinite(x) ? (x > 0 ? '+' : (x < 0 ? '−' : '')) + nf(Math.abs(x), d) : '—'; }
+  function chaveFazenda(s) { return Contas.chaveRaca(s); } // sem acento, sem espaço sobrando, maiúsculas
+  function outras() { return hist.filter(function (h) { return h.id !== pz.id && h.animais && h.animais.length; }); }
+  /* Sugestão: a última pesagem da mesma fazenda com data anterior à desta. */
+  function sugerida(p) {
+    var f = chaveFazenda(p.fazenda), melhor = null;
+    if (!f) return null;
+    hist.forEach(function (h) {
+      if (h.id === p.id || !h.animais || !h.animais.length || chaveFazenda(h.fazenda) !== f || !(Contas.diasEntre(h.data, p.data) > 0)) return;
+      if (!melhor || h.data > melhor.data || (h.data === melhor.data && String(h.finalizadaEm || '') > String(melhor.finalizadaEm || ''))) melhor = h;
+    });
+    return melhor;
+  }
+  /* A pesagem anterior desta: a escolhida (p.comparar), nenhuma ('nenhuma') ou, sem escolha, a sugerida. */
+  function comparada(p) {
+    p = p || pz;
+    if (p.comparar === 'nenhuma') return null;
+    if (p.comparar) { var h = acharHist(p.comparar); if (h && h.id !== p.id) return h; }
+    return sugerida(p);
+  }
+  function comparacao(p) {
+    var c = comparada(p); if (!c) return null;
+    var g = Contas.ganhoPeso(c, p);
+    return g.ok ? { c: c, g: g } : null;
+  }
+  var opcoesGmd = null;
+  function renderGmd() {
+    var card = $('d-pz-gmd'), os = outras();
+    if (!os.length) { card.hidden = true; return; }
+    card.hidden = false;
+    os.sort(function (a, b) { return a.data < b.data ? 1 : (a.data > b.data ? -1 : 0); });
+    var ops = '<option value="nenhuma">Não comparar</option>' + os.map(function (h) {
+      return '<option value="' + esc(h.id) + '">' + A.dataBR(h.data) + ' · ' + esc(h.fazenda || 'Sem fazenda') + ' · ' + h.animais.length + ' cab.</option>';
+    }).join('');
+    var sel = $('pz-comparar'), c = comparada(), res = $('pz-gmd-res'), sum = $('pz-gmd-resumo');
+    if (ops !== opcoesGmd) { opcoesGmd = ops; sel.innerHTML = ops; }
+    sel.value = c ? c.id : 'nenhuma';
+    if (!c) {
+      sum.textContent = '';
+      res.innerHTML = '<p class="nota">Escolha uma pesagem anterior do mesmo gado para ver o ganho de peso por dia (GMD).' +
+        (chaveFazenda(pz.fazenda) ? '' : ' Com a fazenda preenchida, o app sugere a última pesagem dela.') + '</p>';
+      return;
+    }
+    var g = Contas.ganhoPeso(c, pz);
+    if (!g.ok) {
+      sum.textContent = '';
+      res.innerHTML = '<p class="nota">' + (g.vazio ? 'Pese os animais para ver o ganho de peso desde ' + A.dataBR(c.data) + '.'
+        : 'A pesagem escolhida (' + A.dataBR(c.data) + ') não é anterior a esta (' + A.dataBR(pz.data) + '). Confira as datas.') + '</p>';
+      return;
+    }
+    sum.textContent = 'GMD ' + sinalKg(g.gmd, 3) + ' kg/dia';
+    res.innerHTML = gmdHtml(c, g);
+  }
+  function gmdHtml(c, g) {
+    var gr = grupo(), pr = g.pares, h = '<div class="linhas">';
+    h += A.lin('Desde ' + A.dataBR(c.data), g.dias + ' dias', 'forte');
+    h += A.lin('Média', nf(g.antes.media, 1) + ' → ' + nf(g.agora.media, 1) + ' kg<small>' + g.antes.cab + ' cab. antes · ' + g.agora.cab + ' agora</small>');
+    h += A.lin('Ganho médio', sinalKg(g.ganho, 1) + ' kg<small>GMD ' + sinalKg(g.gmd, 3) + ' kg/dia</small>', 'forte ' + (g.ganho < 0 ? 'neg' : 'pos'));
+    h += '</div>';
+    if (g.lotes.length > 1 || (g.lotes[0] && g.lotes[0].chave)) {
+      h += '<h3 class="sub">Por ' + gr.nome + '</h3><div class="rolar"><table class="tab"><thead><tr><th>' + gr.Nome + '</th><th>Antes</th><th>Agora</th><th>GMD</th></tr></thead><tbody>';
+      g.lotes.forEach(function (l) {
+        h += '<tr><td>' + (l.chave ? esc(l.lote) : 'sem ' + gr.nome) + '</td><td>' + (l.antes ? nf(l.antes.media, 1) : '—') + '</td><td>' +
+          (l.agora ? nf(l.agora.media, 1) : '—') + '</td><td>' + sinalKg(l.gmd, 3) + '</td></tr>';
+      });
+      h += '</tbody></table></div><p class="nota">Médias em kg; GMD em kg por dia.</p>';
+    }
+    if (pr.n) {
+      h += '<h3 class="sub">Animal por animal (mesmo brinco)</h3><div class="linhas">';
+      h += A.lin('Animais comparados', String(pr.n));
+      h += A.lin('GMD médio', sinalKg(pr.gmd, 3) + ' kg/dia', 'forte');
+      if (pr.n > 1) h += A.lin('Maior · menor', sinalKg(pr.max.gmd, 3) + ' · ' + sinalKg(pr.min.gmd, 3) + '<small>brinco ' + esc(pr.max.brinco) + ' · brinco ' + esc(pr.min.brinco) + '</small>');
+      h += A.lin('Perderam peso', pr.perderam.length ? pr.perderam.length + (pr.perderam.length === 1 ? ' animal' : ' animais') : 'nenhum', pr.perderam.length ? 'neg' : '');
+      h += '</div>';
+      if (pr.perderam.length) {
+        h += '<p class="nota perdeu">' + pr.perderam.slice(0, 12).map(function (q) { return 'Brinco ' + esc(q.brinco) + ': ' + sinalKg(q.ganho, 1) + ' kg'; }).join(' · ') +
+          (pr.perderam.length > 12 ? ' e mais ' + (pr.perderam.length - 12) : '') + '</p>';
+      }
+    } else h += '<p class="nota">Para o ganho de cada animal, digite o brinco nas duas pesagens.</p>';
+    if (pr.repetidos) h += '<p class="nota">' + pr.repetidos + (pr.repetidos === 1 ? ' brinco repetido ficou' : ' brincos repetidos ficaram') + ' de fora da conta animal por animal.</p>';
+    return h;
+  }
+  function trocarComparacao(v) {
+    pz.comparar = v || 'nenhuma'; salvarPz();
+    var h = acharHist(pz.id);
+    if (h) { h.comparar = pz.comparar; salvarHist(); }
+    renderGmd();
+    if (pz.finalizada) A.toast('Comparação trocada. Para o PDF levar a nova, toque em "PDF" na pesagem finalizada.');
   }
   /* Lista: os últimos 30 (rápido mesmo com 1.000 animais); a busca procura nº, brinco, raça, lote (ou baia) ou observação em todos. */
   function renderLista() {
@@ -397,6 +495,7 @@
       A.toast('Antes de finalizar, preencha ' + A.lista(falta) + ' nos dados da pesagem.'); return;
     }
     pz.horaFim = A.hora(); pz.finalizada = true; pz.finalizadaEm = new Date().toISOString();
+    if (!pz.comparar) { var cmp = comparada(); if (cmp) pz.comparar = cmp.id; } // a comparação sugerida fica gravada (o PDF a usa)
     var arroba = A.arroba(); pz.arroba = arroba > 0 ? arroba : null;
     salvarPz(); guardarNoHistorico(); render();
     var copia = JSON.parse(JSON.stringify(pz)); delete copia.rascunho;
@@ -457,6 +556,7 @@
     $('pz-busca').setAttribute('data-enter-proprio', '');
     $('pz-busca').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); this.blur(); } });
     $('pz-add').addEventListener('click', adicionar);
+    $('pz-comparar').addEventListener('change', function () { trocarComparacao(this.value); });
     $('pz-finalizar').addEventListener('click', finalizar);
     $('pz-compartilhar').addEventListener('click', compartilhar);
     $('pz-baixar').addEventListener('click', baixar);
@@ -511,7 +611,8 @@
     renderHist();
     if (pz.finalizada) { $('pz-pdf').hidden = true; }
   });
-  A.Pesagem = { resumo: resumo, acharHist: acharHist, historico: function () { return hist; }, renderHist: renderHist };
+  A.Pesagem = { resumo: resumo, acharHist: acharHist, historico: function () { return hist; }, renderHist: renderHist, comparacao: comparacao };
+  A.ouvir('historico-mudou', function () { if ($('d-pz-gmd')) renderGmd(); });
   A.ouvir('envio-mudou', renderHist);
   A.ouvir('arroba', render);
   A.ouvir('aba', function () { if (A.est.aba === 'pesagem' && A.PDF) A.PDF.preparar().catch(function () {}); });
