@@ -164,6 +164,35 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:8px 16px 24px
 .editar.abate{margin-top:0}
 .editar.abate h3.sub{margin-top:0}
 .editar.abate .linhas{margin-top:10px}
+.campo .cam{flex:none;display:flex;align-items:center;justify-content:center;border:0;border-radius:10px;background:var(--neutro-bg);color:var(--verde);width:42px;height:38px;margin-right:-6px;padding:0}
+.campo .cam svg{width:24px;height:24px}
+.teclado{margin-top:10px;border:1.5px solid var(--borda);border-radius:14px;padding:8px;background:var(--neutro-bg)}
+.tec-topo{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--mut);font-weight:600;padding:0 2px 6px}
+.tec-grade{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tec-grade button{min-height:52px;border-radius:12px;border:1.5px solid var(--cinza);background:#fff;color:var(--tx);font-size:24px;font-weight:700;touch-action:manipulation}
+.tec-grade button:active{background:var(--ganha-bg)}
+.leitor{position:fixed;inset:0;z-index:60;background:#000;color:#fff;overflow:hidden;touch-action:none}
+.leitor video,.leitor .l-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.leitor .l-img{object-fit:contain;background:#000}
+.leitor .mira{position:absolute;left:50%;transform:translateX(-50%);border-radius:16px;box-shadow:0 0 0 100vmax rgba(0,0,0,.5);border:3px solid rgba(255,255,255,.95);pointer-events:none;transition:border-color .2s}
+.leitor .mira.ok{border-color:var(--verde2)}
+.leitor .l-topo{position:absolute;left:0;right:0;top:0;display:flex;align-items:flex-start;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 14px 8px}
+.leitor .l-topo div{flex:1}
+.leitor h2{margin:0;font:700 19px var(--titulo)}
+.leitor .l-dica{margin:3px 0 0;font-size:14px;color:#E8E6DD}
+.leitor .l-x,.leitor .l-luz{flex:none;border:0;border-radius:12px;background:rgba(255,255,255,.18);color:#fff;font-weight:700;font-size:15px;min-height:42px;padding:0 14px}
+.leitor .l-luz[aria-pressed=true]{background:#F3D34A;color:#1F2A12}
+.leitor .l-baixo{position:absolute;left:0;right:0;bottom:0;padding:10px 14px calc(14px + env(safe-area-inset-bottom))}
+.leitor .l-res{background:#fff;color:var(--tx);border-radius:14px;padding:8px 12px 10px}
+.leitor .l-res input{width:100%;border:0;outline:0;background:transparent;font:700 26px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.5px;color:var(--tx);padding:4px 0;min-width:0}
+.leitor .l-res input::placeholder{color:#9AA08F;font:600 17px Inter,system-ui,sans-serif;letter-spacing:0}
+.leitor .l-est{font-size:14px;font-weight:600;color:var(--mut);min-height:19px}
+.leitor .l-est.conf{color:var(--atencao-tx)}
+.leitor .l-est.ok{color:var(--ganha-tx)}
+.leitor .l-est.err{color:var(--perde-tx)}
+.leitor .l-bts{display:flex;gap:10px;margin-top:10px}
+.leitor .l-bts .btn.sec{background:rgba(255,255,255,.92);border:0}
+.leitor .l-foto{display:none}
 .campo .sinal{flex:none;border:0;border-radius:8px;background:var(--neutro-bg);color:var(--tx);font-weight:700;font-size:17px;min-width:36px;min-height:36px;padding:0 6px;margin-left:2px}
 .campo select{flex:1;min-width:0;width:100%;border:0;outline:0;background:transparent;font-weight:600;font-size:16px;padding:12px 2px;color:var(--tx);-webkit-appearance:none;appearance:none}
 .campo.sel::after{content:'';width:8px;height:8px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(45deg);margin:0 4px 4px 0;flex:none;pointer-events:none}
@@ -224,14 +253,19 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:8px 16px 24px
         <div class="f"><label for="pz-raca">Raça</label><div class="campo"><input id="pz-raca" data-pzr="raca" list="pz-racas" autocomplete="off" autocapitalize="words" placeholder="Ex.: Nelore"></div></div>
       </div>
       <div class="botoes-raca" id="pz-botoes-raca" role="group" aria-label="Raça: toque para escolher"></div>
+      <div class="f"><label for="pz-brinco">Brinco / ID</label><div class="campo"><input id="pz-brinco" data-pzr="brinco" autocomplete="off" placeholder="opcional"><button type="button" class="cam" data-ler="brinco" aria-label="Ler o brinco com a câmera" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div></div>
       <div class="grade dupla">
-        <div class="f"><label for="pz-brinco">Brinco / ID</label><div class="campo"><input id="pz-brinco" data-pzr="brinco" autocomplete="off" placeholder="opcional"></div></div>
+        <div class="f"><label for="pz-anca">Anca</label><div class="campo"><input id="pz-anca" data-pzr="anca" autocomplete="off" placeholder="opcional"><button type="button" class="cam" data-ler="anca" aria-label="Ler a anca com a câmera" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div></div>
         <div class="f"><label for="pz-obs">Observação</label><div class="campo"><input id="pz-obs" data-pzr="obs" autocomplete="off" placeholder="opcional"></div></div>
       </div>
       <datalist id="pz-racas"></datalist>
       <div class="f">
         <label for="pz-peso">Peso (kg)</label>
         <div class="linha-peso"><div class="campo grande"><input id="pz-peso" data-pzr="peso" inputmode="decimal" autocomplete="off" placeholder="0" enterkeyhint="done"><span class="suf">kg</span></div><button type="button" class="btn add" id="pz-add">Adicionar</button></div>
+      </div>
+      <div class="teclado" id="pz-teclado" hidden>
+        <div class="tec-topo"><span>Teclado do app (bastão ligado)</span><button type="button" class="lnk" id="pz-tec-fechar">Fechar</button></div>
+        <div class="tec-grade" role="group" aria-label="Teclado do peso"><button type="button" data-tec="1">1</button><button type="button" data-tec="2">2</button><button type="button" data-tec="3">3</button><button type="button" data-tec="4">4</button><button type="button" data-tec="5">5</button><button type="button" data-tec="6">6</button><button type="button" data-tec="7">7</button><button type="button" data-tec="8">8</button><button type="button" data-tec="9">9</button><button type="button" data-tec=",">,</button><button type="button" data-tec="0">0</button><button type="button" data-tec="apagar" aria-label="Apagar">&#9003;</button></div>
       </div>
       <div class="pz-msg" id="pz-msg" aria-live="polite"></div>
       <div class="contadores" id="pz-cont"></div>
@@ -246,7 +280,7 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:8px 16px 24px
     </details>
 
     <div class="card"><h3 id="pz-lista-tit">Animais pesados</h3><p class="dica" id="pz-lista-dica" hidden>Toque num animal para corrigir ou apagar.</p>
-      <div class="campo busca"><input id="pz-busca" data-pzr="busca" autocomplete="off" enterkeyhint="search" placeholder="Procurar nº, brinco, raça ou observação"></div>
+      <div class="campo busca"><input id="pz-busca" data-pzr="busca" autocomplete="off" enterkeyhint="search" placeholder="Procurar nº, brinco, anca, raça ou observação"></div>
       <div id="pz-lista"></div>
     </div>
 
@@ -270,7 +304,8 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:8px 16px 24px
       <li><b>Rendimento de carcaça:</b> nos dados da pesagem (50% se não mudar). Boi gordo costuma ficar entre 52% e 55%; vaca, um pouco menos.</li>
       <li><b>Arroba do dia (no alto, opcional):</b> valor do gado pesado = arrobas × arroba do dia, na tela e no PDF.</li>
       <li><b>Pesagem:</b> peso em @ = kg × rendimento ÷ 15. Mesmas contas da planilha de embarque. Nos dados da pesagem, escolha se os animais são separados por lote (a pasto) ou por baia (confinamento). Lote e raça continuam preenchidos de um animal para o outro; para trocar a raça, toque no botão dela. Com mais de uma raça, o resumo e o PDF mostram a média de cada uma. "Nova pesagem" deixa tudo em branco para a próxima; as finalizadas continuam salvas no fim da tela.</li>
-      <li><b>Ganho de peso (GMD):</b> escolha uma pesagem anterior (o app sugere a última da mesma fazenda). GMD = (peso agora − peso antes) ÷ dias entre as datas: pela média do total e de cada lote ou baia e, animal por animal, pelo brinco digitado nas duas. Ao pesar, o app já mostra o ganho do animal pelo brinco. O PDF leva o ganho de peso.</li>
+      <li><b>Ganho de peso (GMD):</b> escolha uma pesagem anterior (o app sugere a última da mesma fazenda). GMD = (peso agora − peso antes) ÷ dias entre as datas: pela média do total e de cada lote ou baia e, animal por animal, pelo brinco digitado nas duas (sem o brinco nas duas, pela anca). Ao pesar, o app já mostra o ganho do animal. O PDF leva o ganho de peso.</li>
+      <li><b>Brinco e anca sem digitar:</b> o botão da câmera no campo lê o número. No brinco SISBOV, o app lê o número completo (15 dígitos, começa com 076 ou 105) pelo código de barras ou pelo número impresso e confere com o número de manejo, o grande. Na anca, lê o número marcado a fogo (duas linhas de três viram um número de seis). O app lê várias vezes e só marca "confirmado" quando as leituras batem; confira e corrija antes de usar. O leitor é baixado uma vez (cerca de 5 MB) e depois funciona sem internet. Bastão de brinco eletrônico ligado por Bluetooth como teclado: a leitura vai sozinha para o Brinco / ID, mesmo com o cursor no peso, e aparece o teclado do app para digitar o peso.</li>
       <li><b>Abate:</b> nas pesagens finalizadas, toque em "Lançar resultado do abate" e digite o peso de carcaça do romaneio (total do lote), o valor da venda, a bonificação e os descontos (o que o frigorífico desconta no romaneio, como Funrural e taxas; total do lote, em R$). Valor da venda: como está na nota, por @, por kg de carcaça (o valor unitário) ou o total da nota; o app reconhece pelo valor (abaixo de R$ 100 é por kg, de R$ 100 a R$ 999 é por @, de R$ 1.000 para cima é o total) e, se você tocar na opção, vale a sua escolha. Usar o mesmo jeito da nota fecha os centavos. Rendimento de carcaça = peso de carcaça ÷ peso vivo pesado na fazenda. Valor total = venda + bonificação − descontos.</li>
       <li><b>Envio:</b> cada pesagem finalizada vai sozinha para o Google Drive da Produção (PDF e planilha). Sem internet, ela espera o sinal voltar; o aviso no alto mostra o que falta enviar.</li>
     </ul>
@@ -285,6 +320,7 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:8px 16px 24px
 <script src="contas.js"></script>
 <script src="app.js"></script>
 <script src="pesagem.js"></script>
+<script src="leitor.js"></script>
 <script src="pdf.js"></script>
 <script src="envio.js"></script>
 </body>
