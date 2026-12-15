@@ -458,24 +458,27 @@
 
   /* GANHO DE PESO ENTRE DUAS PESAGENS: GMD = (peso agora − peso antes) ÷ dias entre as datas. Pela média do total e de cada
      lote (ou baia) e, animal por animal, pelo brinco (o mesmo brinco nas duas; brinco repetido numa delas fica de fora,
-     porque não dá para saber qual é qual). antes e agora = { data: 'aaaa-mm-dd', animais: [{ lote, brinco, peso }] }. */
+     porque não dá para saber qual é qual). Sem o brinco nas duas, pela anca (número marcado a fogo, campo à parte desde
+     15/12/2026), com a mesma regra. antes e agora = { data: 'aaaa-mm-dd', animais: [{ lote, brinco, anca, peso }] }. */
   function diasEntre(d1, d2) {
     var a = /^(\d{4})-(\d{2})-(\d{2})/.exec(d1 || ''), b = /^(\d{4})-(\d{2})-(\d{2})/.exec(d2 || '');
     if (!a || !b) return NaN;
     return Math.round((Date.UTC(+b[1], +b[2] - 1, +b[3]) - Date.UTC(+a[1], +a[2] - 1, +a[3])) / 86400000);
   }
   function juntarPesagem(p) {
-    var o = { cab: 0, kgTot: 0, lotes: {}, ordem: [], brincos: {}, repetidos: {} };
+    var o = { cab: 0, kgTot: 0, lotes: {}, ordem: [], brincos: {}, repetidos: {}, ancas: {}, repetidasAnca: {}, bichos: [] };
     ((p && p.animais) || []).forEach(function (an) {
       if (!an || !pos(an.peso)) return;
       o.cab++; o.kgTot += an.peso;
       var k = chaveLote(an.lote);
       if (!o.lotes.hasOwnProperty(k)) { o.lotes[k] = { chave: k, lote: String(an.lote == null ? '' : an.lote).trim(), cab: 0, kgTot: 0 }; o.ordem.push(k); }
       o.lotes[k].cab++; o.lotes[k].kgTot += an.peso;
-      var b = chaveLote(an.brinco);
-      if (!b) return;
-      if (o.brincos.hasOwnProperty(b)) o.repetidos[b] = true;
-      else o.brincos[b] = { brinco: String(an.brinco).trim(), lote: String(an.lote == null ? '' : an.lote).trim(), peso: an.peso };
+      var bi = { i: o.bichos.length, brinco: String(an.brinco == null ? '' : an.brinco).trim(), anca: String(an.anca == null ? '' : an.anca).trim(),
+        lote: String(an.lote == null ? '' : an.lote).trim(), peso: an.peso };
+      o.bichos.push(bi);
+      var b = chaveLote(bi.brinco), a = chaveLote(bi.anca);
+      if (b) { if (o.brincos.hasOwnProperty(b)) o.repetidos[b] = true; else o.brincos[b] = bi; }
+      if (a) { if (o.ancas.hasOwnProperty(a)) o.repetidasAnca[a] = true; else o.ancas[a] = bi; }
     });
     o.media = o.cab ? o.kgTot / o.cab : NaN;
     return o;
@@ -495,16 +498,30 @@
       if (a && b) { l.ganho = b.media - a.media; l.gmd = l.ganho / dias; }
       return l;
     }).sort(ordemLote);
-    var pares = [];
+    var pares = [], usadoX = {}, usadoY = {};
+    function parear(a, c, pelaAnca) {
+      var g = c.peso - a.peso;
+      usadoX[a.i] = usadoY[c.i] = true;
+      pares.push({ brinco: c.brinco, anca: c.anca, porAnca: pelaAnca, lote: c.lote, antes: a.peso, agora: c.peso, ganho: g, gmd: g / dias });
+    }
     Object.keys(y.brincos).forEach(function (b) {
       if (y.repetidos[b] || x.repetidos[b] || !x.brincos.hasOwnProperty(b)) return;
-      var a = x.brincos[b], c = y.brincos[b], g = c.peso - a.peso;
-      pares.push({ brinco: c.brinco, lote: c.lote, antes: a.peso, agora: c.peso, ganho: g, gmd: g / dias });
+      parear(x.brincos[b], y.brincos[b], false);
     });
-    pares.sort(function (p, q) { return p.gmd - q.gmd || p.brinco.localeCompare(q.brinco, 'pt-BR', { numeric: true }); });
-    var rep = Object.keys(x.repetidos);
+    // sem o mesmo brinco nas duas: pela anca (só quem ainda não foi comparado)
+    Object.keys(y.ancas).forEach(function (a) {
+      if (y.repetidasAnca[a] || x.repetidasAnca[a] || !x.ancas.hasOwnProperty(a)) return;
+      var ant = x.ancas[a], ago = y.ancas[a];
+      if (usadoX[ant.i] || usadoY[ago.i]) return;
+      parear(ant, ago, true);
+    });
+    function ident(p) { return p.porAnca ? p.anca : p.brinco; }
+    pares.sort(function (p, q) { return p.gmd - q.gmd || ident(p).localeCompare(ident(q), 'pt-BR', { numeric: true }); });
+    var rep = Object.keys(x.repetidos), repA = Object.keys(x.repetidasAnca);
     Object.keys(y.repetidos).forEach(function (b) { if (rep.indexOf(b) < 0) rep.push(b); });
-    o.pares = { n: pares.length, lista: pares, repetidos: rep.length, perderam: pares.filter(function (p) { return p.ganho < 0; }) };
+    Object.keys(y.repetidasAnca).forEach(function (a) { if (repA.indexOf(a) < 0) repA.push(a); });
+    o.pares = { n: pares.length, lista: pares, repetidos: rep.length, repetidasAnca: repA.length,
+      porAnca: pares.filter(function (p) { return p.porAnca; }).length, perderam: pares.filter(function (p) { return p.ganho < 0; }) };
     if (pares.length) {
       o.pares.gmd = pares.reduce(function (s, p) { return s + p.gmd; }, 0) / pares.length;
       o.pares.ganho = o.pares.gmd * dias;
@@ -512,15 +529,23 @@
     }
     return o;
   }
-  /* O mesmo animal (pelo brinco) numa pesagem anterior: { peso, ganho, dias, gmd } ou null (sem brinco, brinco repetido ou
-     datas fora de ordem). Para mostrar o ganho na hora de pesar. */
-  function ganhoAnimal(antes, dataAgora, brinco, pesoAgora) {
-    var b = chaveLote(brinco), dias = diasEntre(antes && antes.data, dataAgora);
-    if (!b || !(dias > 0) || !pos(pesoAgora)) return null;
-    var achados = ((antes && antes.animais) || []).filter(function (an) { return an && pos(an.peso) && chaveLote(an.brinco) === b; });
-    if (achados.length !== 1) return null;
-    var g = pesoAgora - achados[0].peso;
-    return { peso: achados[0].peso, ganho: g, dias: dias, gmd: g / dias };
+  /* O mesmo animal numa pesagem anterior, pelo brinco ou, sem ele lá, pela anca: { peso, ganho, dias, gmd, porAnca } ou null
+     (sem número, número repetido ou datas fora de ordem). Para mostrar o ganho na hora de pesar. */
+  function ganhoAnimal(antes, dataAgora, brinco, pesoAgora, anca) {
+    var dias = diasEntre(antes && antes.data, dataAgora);
+    if (!(dias > 0) || !pos(pesoAgora)) return null;
+    var lista = ((antes && antes.animais) || []).filter(function (an) { return an && pos(an.peso); });
+    function achar(campo, valor) {
+      var k = chaveLote(valor);
+      if (!k) return null;
+      var ach = lista.filter(function (an) { return chaveLote(an[campo]) === k; });
+      return ach.length === 1 ? ach[0] : (ach.length > 1 ? false : null);
+    }
+    var porAnca = false, a = achar('brinco', brinco);
+    if (a === null) { a = achar('anca', anca); porAnca = !!a; }
+    if (!a) return null;
+    var g = pesoAgora - a.peso;
+    return { peso: a.peso, ganho: g, dias: dias, gmd: g / dias, porAnca: porAnca };
   }
 
   /* LOTAÇÃO: unidade animal (UA) = 450 kg de peso vivo. UA = cabeças × peso médio ÷ 450; UA/ha = UA ÷ área.

@@ -29,6 +29,9 @@ continuam com o nome antigo de propósito: trocar quebraria os apps instalados, 
 2. `node ferramentas/montar.js site` (monta e confere referências, ícones, sintaxe e marcadores)
 3. `python3 testes/telas_test.py site testes/saida` (telas, PDF, dados salvos, sem internet e atualização; precisa
    de Playwright e Chrome). Olhar as imagens em `testes/saida` e o PDF gerado.
+4. `python3 testes/leitor_test.py site testes/saida` (leitor do brinco e da anca: câmera de mentira com um brinco SISBOV,
+   foto da anca, bastão, sem internet e PDF; precisa de ffmpeg). As imagens são geradas na hora por
+   `testes/imagens_leitor.py`: nunca usar foto de cliente nos testes.
 Se algo falhar, corrigir antes de publicar. Conta nova: teste novo em `testes/contas.test.js`, com o valor calculado à mão.
 
 ## Estrutura
@@ -36,6 +39,8 @@ Se algo falhar, corrigir antes de publicar. Conta nova: teste novo em `testes/co
 - `pesagem.js`: a pesagem (única tela; `ABAS = ['pesagem']` em `app.js`: quem tinha outra aba salva abre na pesagem).
   `pdf.js`: PDF da pesagem (jsPDF, feito no celular).
 - `contas.js`: todas as contas, sem tela (testadas em `testes/contas.test.js`). `sw.js`: sem internet + atualização.
+- `leitor.js`: ler o número sem digitar (câmera no Brinco / ID e na Anca; bastão de brinco eletrônico). A parte sem tela
+  (imagem, código de barras, votação, bastão) é testada em `testes/leitor.test.js`; a tela, em `testes/leitor_test.py`.
 - `envio.js` + `config.js`: cada pesagem finalizada vai sozinha para o Google Drive da Produção (fila no celular quando
   está sem internet). O receptor é `ferramentas/receptor-pesagens.gs`, publicado como App da Web (Apps Script) na conta
   Google da Produção: pasta "Aplicativo - Pesagens" > pasta da fazenda > PDF, e planilha "Registro de pesagens"
@@ -48,7 +53,17 @@ Se algo falhar, corrigir antes de publicar. Conta nova: teste novo em `testes/co
   voltar a internet e a cada 5 minutos com ele aberto. Cada pedido de envio tem um número de versão (`v`), para uma
   resposta atrasada da versão velha não marcar como enviada uma pesagem finalizada de novo.
 - Binários não ficam no repositório: a logo da Produção está em `img/logo-producao.png.b64` (base64); os ícones são
-  gerados por `ferramentas/icones.py`; fontes (Inter, Space Grotesk) e biblioteca do PDF vêm do npm na montagem.
+  gerados por `ferramentas/icones.py`; fontes (Inter, Space Grotesk), biblioteca do PDF e o leitor (Tesseract.js 7.0.0,
+  tesseract.js-core 7.0.0 e o modelo `eng` 4.0.0_best_int de @tesseract.js-data/eng 1.0.0, publicado como
+  `ocr/eng.traineddata.bin` para nenhum servidor abrir o .gz no caminho) vêm do npm na montagem.
+- O leitor vai para `ocr/` no site (uns 7 MB; o celular baixa só um dos dois núcleos, com ou sem SIMD: cerca de 5 MB pela
+  internet). O `montar.js` confere o SHA-256 de cada arquivo do npm (`ferramentas/leitor-sha256.json`): versão nova do
+  Tesseract = trocar as versões no package.json E os SHA-256 desse arquivo, testar e só então publicar. `ocr/` fica FORA da lista do `sw.js`: o `leitor.js`
+  baixa uma vez (4 s depois de abrir o app, com internet, se o celular não estiver em economia de dados), confere o SHA-256
+  e guarda no cache `pesagem-leitor-<chave>` (a chave muda só quando os arquivos mudam). Esse cache não começa com
+  `calc-producao-`, então o `sw.js` não o apaga a cada versão; o `leitor.js` apaga os `pesagem-leitor-` antigos.
+  O Tesseract roda num worker montado no celular (núcleo + worker + modelo, sem rede) e com o console mudo (ele escreve
+  avisos como erro).
 
 ## Regras de negócio (não mudar sem a Produção pedir)
 - Arroba (@) = 15 kg de carcaça. @ por cabeça = kg vivo × rendimento ÷ 15. Reposição usa 50% (peso ÷ 30).
@@ -89,6 +104,38 @@ Se algo falhar, corrigir antes de publicar. Conta nova: teste novo em `testes/co
   No Drive, a aba Pesagens ganhou a coluna "Descontos do abate (R$)" no fim; o "Valor do abate (R$)" já vem sem os
   descontos. A coluna só é preenchida depois que o Gustavo publicar o receptor novo no Apps Script (Implantar >
   Gerenciar implantações > editar > Nova versão); até lá o receptor antigo ignora os descontos, sem quebrar nada.
+- Anca (pedido do Gustavo, 15/12/2026: "a da anca é uma e SISBOV outra"): campo à parte do Brinco / ID em cada animal
+  (`animal.anca`, `rascunho.anca`; pesagens antigas ficam com a anca vazia). Aparece na lista, na busca, na correção do
+  animal, no aviso de repetido ("a anca X já foi pesada"), no PDF (coluna Anca só quando alguma foi preenchida) e no envio
+  (coluna "Anca" no fim da aba Animais do Drive: precisa publicar o receptor novo no Apps Script). Ganho de peso animal
+  por animal: pelo brinco; sem o mesmo brinco nas duas pesagens, pela anca (repetida numa delas fica de fora).
+  No Drive, brinco ou anca só com algarismos que comece com 0 ou tenha 12 ou mais dígitos vai como texto (`comoTexto_`):
+  sem isso o Planilhas tira o zero do 076 e mostra o SISBOV como 7,6E+13.
+- Leitura pela câmera (`leitor.js`, pedido do Gustavo, 15/12/2026). Botão de câmera dentro do Brinco / ID e da Anca.
+  - Brinco: o Gustavo escolheu guardar o SISBOV completo (15 dígitos), não o manejo. Número SISBOV (IN MAPA 51/2018):
+    076 + 12 dígitos; numeração antiga da base (BND): 105 + UF (código IBGE) + ... + dígito verificador. Manejo = 10º ao
+    15º dígito (076) ou 9º ao 14º (105). O brinco SISBOV é amarelo, com código de barras 2 de 5 entrelaçado (ou QR, que o
+    app não lê), o número e o manejo em preto. O app lê as barras e o texto (cada linha achada na imagem, desentortada,
+    lida pelo Tesseract só com algarismos) e confere o número com o manejo (o algarismo grande). Confirma com: barras 2
+    vezes, barras + texto iguais, texto que bate com o manejo 2 vezes ou o mesmo texto 3 vezes; antes disso mostra
+    "Conferindo". Viu barras ou uma linha comprida mas não o número inteiro: pede para chegar perto (nunca põe só o
+    manejo). Brinco comum (sem SISBOV): o número grande, confirmado com 3 leituras iguais.
+  - Anca (marca a fogo): o tom da marca é comparado com a vizinhança (luz desigual e pelo não atrapalham); duas linhas de
+    três algarismos viram um número de seis (o manejo SISBOV marcado três a três); número com o algarismo do ano embaixo:
+    fica o grande. Confirma com 3 leituras iguais, algarismo por algarismo pela maioria. A marca a fogo erra mais
+    (cicatriz, pelo crescido): o técnico confere sempre.
+  - O número lido aparece num campo que dá para corrigir; corrigido à mão, a leitura não troca mais. "Usar" põe no campo
+    (`App.Pesagem.usarNumero`), salva no rascunho, avisa se já foi pesado e volta o cursor ao peso. Sem câmera (ou
+    bloqueada), "Tirar foto". O botão voltar do Android fecha a câmera (history.pushState).
+  - Nos testes com imagens de mentira: SISBOV completo certo em 35 de 40 fotos de um quadro só (manejo quase sempre);
+    anca, 28 de 40. Com várias leituras seguidas e a conferência pelo manejo, a câmera confirma o certo. Fotos reais do
+    curral ainda não foram testadas: pedir ao Gustavo exemplos de brinco e anca que falharem.
+- Bastão de brinco eletrônico ligado como teclado (Bluetooth HID, ex.: Allflex AWR250 no perfil HID): a leitura chega como
+  teclas muito rápidas (média de até 45 ms por tecla, 6 ou mais) e Enter (ou Tab; sem nada, vale depois de 150 ms de
+  pausa com 8 ou mais). O app tira o que foi digitado no campo onde estava o cursor (normalmente o peso), põe o número no
+  Brinco / ID e mostra o teclado do app para o peso (`#pz-teclado`; com ele aberto o peso fica com inputmode="none"):
+  com o bastão ligado o iPhone esconde o teclado dele. Gente digitando é bem mais lenta e não é afetada. No SISBOV
+  eletrônico, o número do chip é o próprio número SISBOV (076 + 12).
 - "Nova pesagem" deixa tudo em branco para a próxima (fazenda, técnico, balança, destino, lote, raça; data de hoje,
   rendimento 50%, separada por lote) e abre os dados da pesagem. A finalizada continua salva, como está, em "Pesagens
   finalizadas" (pedido do Gustavo, 09/12/2026). Sem finalizar, pede um segundo toque antes de apagar a atual.
@@ -102,7 +149,8 @@ Se algo falhar, corrigir antes de publicar. Conta nova: teste novo em `testes/co
 - Os dados de quem usa ficam no celular (localStorage), nas chaves `calcProducao.v1` (campos e escolhas),
   `calcProducao.pesagem.v1` (pesagem atual), `calcProducao.historico.v1` (pesagens finalizadas),
   `calcProducao.envios.v1` (fila de envio ao Drive) e `calcProducao.leilao.v1` (lotes arrematados do leilão, que
-  saiu da tela em 15/12/2026: fica guardada, sem apagar).
+  saiu da tela em 15/12/2026: fica guardada, sem apagar). Fora do localStorage: o cache `pesagem-leitor-<chave>` (arquivos
+  do leitor) e os caches `calc-producao-<versão>` do `sw.js`.
   Não renomear; se mudar o formato, migrar os dados antigos (ninguém pode perder pesagem).
 - Textos da tela em português simples, para quem não é da área de tecnologia. Tela de celular enxuta e objetiva: nada
   de texto de ajuda longo nem conta repetida à vista. Explicações vão em "Como o app faz as contas".

@@ -1,16 +1,19 @@
 {
   "name": "calculadora-producao",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
-  "description": "Pesagem Produção: pesagem de gado com PDF, ganho de peso, resultado do abate e envio ao Google Drive. Funciona sem internet.",
+  "description": "Pesagem Produção: pesagem de gado com PDF, ganho de peso, resultado do abate, leitura do brinco SISBOV e da anca pela câmera (e do bastão) e envio ao Google Drive. Funciona sem internet.",
   "scripts": {
-    "test": "node testes/contas.test.js && node testes/receptor.test.js",
+    "test": "node testes/contas.test.js && node testes/receptor.test.js && node testes/leitor.test.js",
     "montar": "node ferramentas/montar.js site"
   },
   "dependencies": {
     "@fontsource/inter": "5.3.1",
     "@fontsource/space-grotesk": "5.3.1",
+    "@tesseract.js-data/eng": "1.0.0",
     "jspdf": "4.2.1",
-    "jspdf-autotable": "5.0.9"
+    "jspdf-autotable": "5.0.9",
+    "tesseract.js": "7.0.0",
+    "tesseract.js-core": "7.0.0"
   }
 }

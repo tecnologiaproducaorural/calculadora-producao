@@ -126,7 +126,7 @@ try:
         page.goto(URL)
         page.wait_for_load_state('networkidle')
         ok('Pesagem de Gado' in page.inner_text('h1') and page.title() == 'Pesagem Produção', 'nome do app: Pesagem Produção (antes Calculadora)')
-        ok('versão 2.0.0-' in texto(page, '#rodape'), 'versão no rodapé', texto(page, '#rodape'))
+        ok('versão 2.1.0-' in texto(page, '#rodape'), 'versão no rodapé', texto(page, '#rodape'))
         ok(page.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), 'sem rolagem para o lado')
 
         # ---------------- só a pesagem (pedido do Gustavo, 15/12/2026): Ágio, Leilão e Pasto saíram ----------------
@@ -378,9 +378,9 @@ try:
             page.evaluate('navigator.serviceWorker.getRegistration().then(r => r.update())')
         page.wait_for_load_state('networkidle')
         depois = texto(page, '#rodape')
-        ok('2.0.0-abc1234' in depois and depois != antes, 'atualizou sozinho para a versão nova', depois)
+        ok('2.1.0-abc1234' in depois and depois != antes, 'atualizou sozinho para a versão nova', depois)
         page.wait_for_timeout(900)
-        ok('atualizado para a versão 2.0.0-abc1234' in texto(page, '#toast'), 'aviso de atualização', texto(page, '#toast'))
+        ok('atualizado para a versão 2.1.0-abc1234' in texto(page, '#toast'), 'aviso de atualização', texto(page, '#toast'))
         ok('Cabeças pesadas\n5' in texto(page, '#pz-resumo') or page.is_visible('#painel-agio'), 'dados continuam depois da atualização')
 
         # pesagem grande (150 animais, 3 lotes): PDF com várias páginas

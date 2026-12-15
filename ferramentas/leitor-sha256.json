@@ -1,0 +1,8 @@
+{
+  "_leia": "SHA-256 dos arquivos do leitor (npm) conferidos pelo ferramentas/montar.js. Versão nova do Tesseract: trocar as versões no package.json e os SHA-256 aqui, testar e só então publicar.",
+  "tesseract.js/dist/tesseract.min.js": "000c27d9cd0def655f77b36c72a389c0ab13793aa31cb4d7aab56d09c0afbc7e",
+  "tesseract.js/dist/worker.min.js": "576b7df7e3393e137e51849357c9adb53fe7ac1bb69bfa06cf3d61520f182c6d",
+  "tesseract.js-core/tesseract-core-simd-lstm.wasm.js": "c58b46a4c796c0b8afccf77591d5b875b6896b45d402bbce8caa6f5362447b38",
+  "tesseract.js-core/tesseract-core-lstm.wasm.js": "eef5f8b2f8e20e150680b20adaec4a60babafee3adbe8a94583c81fee46e8680",
+  "@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz": "45b4cb346724ac1774f1c36f42f182b887bcdb28ebe63e6fff90ac41f3fcff91"
+}

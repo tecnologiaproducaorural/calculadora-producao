@@ -178,7 +178,7 @@
         if (gg.lotes.length > 1 || (gg.lotes[0] && gg.lotes[0].chave)) {
           gg.lotes.forEach(function (l) { corpoG.push([l.chave ? g.Nome + ' ' + l.lote : 'Sem ' + g.nome, mc(l.antes), mc(l.agora), sk(l.ganho, 1), sk(l.gmd, 3)]); });
         }
-        if (gg.pares.n) corpoG.push(['Mesmo brinco (' + gg.pares.n + (gg.pares.n === 1 ? ' animal)' : ' animais)'), '', '', sk(gg.pares.ganho, 1), sk(gg.pares.gmd, 3)]);
+        if (gg.pares.n) corpoG.push(['Mesmo brinco' + (gg.pares.porAnca ? ' ou anca' : '') + ' (' + gg.pares.n + (gg.pares.n === 1 ? ' animal)' : ' animais)'), '', '', sk(gg.pares.ganho, 1), sk(gg.pares.gmd, 3)]);
         y = tabela(doc, Object.assign({}, base, {
           startY: y, head: [['', 'Média antes, kg (cab.)', 'Média agora, kg (cab.)', 'Ganho (kg)', 'GMD (kg/dia)']], body: corpoG,
           foot: [['Total', mc(gg.antes), mc(gg.agora), sk(gg.ganho, 1), sk(gg.gmd, 3)]], showFoot: 'lastPage',
@@ -187,7 +187,7 @@
         })) + 3;
         var perd = gg.pares.perderam;
         if (perd.length) {
-          var tp = 'Perderam peso: ' + perd.slice(0, 30).map(function (q) { return 'brinco ' + q.brinco + ' (' + sk(q.ganho, 1) + ' kg)'; }).join(', ') +
+          var tp = 'Perderam peso: ' + perd.slice(0, 30).map(function (q) { return (q.porAnca ? 'anca ' + q.anca : 'brinco ' + q.brinco) + ' (' + sk(q.ganho, 1) + ' kg)'; }).join(', ') +
             (perd.length > 30 ? ' e mais ' + (perd.length - 30) : '') + '.';
           var lp = doc.splitTextToSize(tp, W - 2 * M);
           doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor.apply(doc, CINZA);
@@ -196,20 +196,23 @@
         y += 4;
       }
 
-      // pesagem individual (coluna Raça só quando alguma raça foi escrita)
+      // pesagem individual (coluna Raça só quando alguma raça foi escrita; coluna Anca só quando alguma anca foi lida ou digitada)
       y = titulo('PESAGEM INDIVIDUAL', y);
-      var rr = r.rend, iKg = comRaca ? 4 : 3;
+      var comAnca = p.animais.some(function (a) { return a.anca; });
+      var rr = r.rend, iBr = comRaca ? 3 : 2, iKg = iBr + (comAnca ? 2 : 1);
       var linhas = p.animais.map(function (a) {
-        return [String(a.n), txt(a.lote)].concat(comRaca ? [txt(a.raca)] : [], [txt(a.brinco), nf(a.peso, 1), isFinite(rr) ? nf(a.peso * rr / 100 / 15) : '-', a.obs || '']);
+        return [String(a.n), txt(a.lote)].concat(comRaca ? [txt(a.raca)] : [], [txt(a.brinco)], comAnca ? [txt(a.anca || '')] : [],
+          [nf(a.peso, 1), isFinite(rr) ? nf(a.peso * rr / 100 / 15) : '-', a.obs || '']);
       });
-      var colunas = { 0: { halign: 'right', cellWidth: 11 }, 1: { cellWidth: comRaca ? 18 : 20 } };
-      if (comRaca) colunas[2] = { cellWidth: 30 };
-      colunas[iKg - 1] = { cellWidth: comRaca ? 28 : 32 };
-      colunas[iKg] = { halign: 'right', cellWidth: comRaca ? 22 : 24 };
-      colunas[iKg + 1] = { halign: 'right', cellWidth: comRaca ? 20 : 22 };
+      var colunas = { 0: { halign: 'right', cellWidth: 11 }, 1: { cellWidth: comRaca || comAnca ? 17 : 20 } };
+      if (comRaca) colunas[2] = { cellWidth: comAnca ? 25 : 30 };
+      colunas[iBr] = { cellWidth: comAnca ? 31 : (comRaca ? 28 : 32) };
+      if (comAnca) colunas[iBr + 1] = { cellWidth: 17 };
+      colunas[iKg] = { halign: 'right', cellWidth: comRaca || comAnca ? 21 : 24 };
+      colunas[iKg + 1] = { halign: 'right', cellWidth: comRaca || comAnca ? 19 : 22 };
       y = tabela(doc, Object.assign({}, base, {
-        startY: y, head: [['Nº', g.Nome].concat(comRaca ? ['Raça'] : [], ['Brinco / ID', 'Peso (kg)', 'Peso (@)', 'Observação'])], body: linhas,
-        foot: [['', '', { content: 'Total: ' + r.cab + ' cab.', colSpan: comRaca ? 2 : 1 }, nf(r.kgTot, 1), nf(r.arrTot), 'Média: ' + nf(r.mediaKg, 1) + ' kg · ' + nf(r.mediaArr) + ' @']],
+        startY: y, head: [['Nº', g.Nome].concat(comRaca ? ['Raça'] : [], ['Brinco / ID'], comAnca ? ['Anca'] : [], ['Peso (kg)', 'Peso (@)', 'Observação'])], body: linhas,
+        foot: [['', '', { content: 'Total: ' + r.cab + ' cab.', colSpan: 1 + (comRaca ? 1 : 0) + (comAnca ? 1 : 0) }, nf(r.kgTot, 1), nf(r.arrTot), 'Média: ' + nf(r.mediaKg, 1) + ' kg · ' + nf(r.mediaArr) + ' @']],
         showFoot: 'lastPage', showHead: 'everyPage',
         styles: Object.assign({}, base.styles, { cellPadding: 1.3 }),
         alternateRowStyles: { fillColor: CREME },
