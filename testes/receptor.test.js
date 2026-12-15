@@ -83,6 +83,7 @@ ok(abaA.linhas.length === 6 && abaA.linhas[2][6] === 800 && abaA.linhas[2][7] ==
 ok(abaP.linhas[0].join('|') === COLS_P.join('|') && abaP.linhas[1].length === COLS_P.length, 'títulos e colunas da aba Pesagens');
 ok(abaP.linhas[1][COLS_P.indexOf('Separado por')] === 'Lote' && abaP.linhas[1][COLS_P.indexOf('Raças')] === 'Nelore: 3 cab. | Sem raça: 2 cab.', 'separado por lote e resumo das raças');
 ok(abaA.linhas[0][COLS_A.indexOf('Lote / baia')] === 'Lote / baia' && abaA.linhas[1][COLS_A.indexOf('Raça')] === 'Nelore' && abaA.linhas[5][COLS_A.indexOf('Raça')] === '', 'raça de cada animal');
+ok(COLS_A[COLS_A.length - 1] === 'Anca' && abaA.linhas[1].length === COLS_A.length && abaA.linhas[1][COLS_A.indexOf('Anca')] === '', 'coluna Anca no fim da aba Animais (vazia sem anca)');
 
 // 2. a mesma pesagem de novo (corrigida, 4 animais): troca o PDF e as linhas
 r = post(Object.assign({}, base, { resumo: Object.assign({}, base.resumo, { cab: 4 }), animais: base.animais.slice(0, 4) }));
@@ -125,6 +126,12 @@ ok(l4b.length === 1 && l4b[0][COLS_P.indexOf('Rendimento de carcaça (%)')] === 
 ok(l4b[0][COLS_P.indexOf('Descontos do abate (R$)')] === 1234.56 && COLS_P[COLS_P.length - 1] === 'Descontos do abate (R$)',
   'descontos do abate numa coluna nova, no fim (nada muda de lugar nas planilhas antigas)');
 ok(l5[COLS_P.indexOf('Peso de carcaça (kg)')] === '' && l5.length === COLS_P.length, 'pesagem sem abate: colunas do abate vazias');
+
+// 5c. anca (número marcado a fogo) e SISBOV completo no brinco: cada um na sua coluna
+post(Object.assign({}, base, { id: 'pz7', nome: 'Anca.pdf', animais: [{ n: 1, lote: '1', raca: 'Nelore', brinco: '076000012345678', anca: '345', peso: 410, obs: '' }] }));
+const a7 = abaA.linhas.find((l) => l[0] === 'pz7');
+ok(a7[COLS_A.indexOf('Brinco / ID')] === "'076000012345678" && a7[COLS_A.indexOf('Anca')] === '345',
+  'brinco SISBOV e anca, cada um na sua coluna; o SISBOV vai como texto (sem perder o zero do 076 nem virar 7,6E+13)');
 
 // 6. planilha criada pela versão antiga do receptor: os títulos são completados, os dados ficam como estão
 const antigosP = COLS_P.slice(0, 19).map((c) => (c === 'Lotes / baias' ? 'Lotes' : c)), antigosA = COLS_A.slice(0, 9).map((c) => (c === 'Lote / baia' ? 'Lote' : c));

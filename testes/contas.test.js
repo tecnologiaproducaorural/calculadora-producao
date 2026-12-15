@@ -469,6 +469,25 @@ igual([ga.peso, ga.ganho, ga.dias], [300, 54, 90], 'na hora de pesar: o mesmo br
 perto(ga.gmd, 0.6, 1e-9, '0,600 kg/dia');
 igual([C.ganhoAnimal(pAntes, '2026-12-14', 'X', 260), C.ganhoAnimal(pAntes, '2026-12-14', 'Z9', 260), C.ganhoAnimal(pAntes, '2026-12-14', '', 260)], [null, null, null],
   'brinco repetido, que não existe ou vazio: nada');
+igual(ga.porAnca, false, 'achado pelo brinco');
+
+// ---------- ganho de peso pela anca (número marcado a fogo, campo à parte desde 15/12/2026) ----------
+const qAntes = { data: '2026-09-15', animais: [
+  { lote: '1', brinco: '076000000000101', anca: '101', peso: 300 }, { lote: '1', brinco: '', anca: '102', peso: 310 },
+  { lote: '1', brinco: '', anca: '103', peso: 320 }, { lote: '1', brinco: '', anca: '103', peso: 330 }, { lote: '1', brinco: 'B9', anca: '', peso: 280 }] };
+const qAgora = { data: '2026-12-14', animais: [
+  { lote: '1', brinco: '076000000000101', anca: '', peso: 360 }, { lote: '1', brinco: '076000000000102', anca: ' 102', peso: 340 },
+  { lote: '1', brinco: '', anca: '103', peso: 350 }, { lote: '1', brinco: 'B9', anca: '101', peso: 300 }] };
+let gq = C.ganhoPeso(qAntes, qAgora);
+igual([gq.pares.n, gq.pares.porAnca, gq.pares.repetidasAnca, gq.pares.repetidos], [3, 1, 1, 0],
+  'pelo brinco: 076...101 e B9; pela anca: 102 (sem brinco antes); a anca 103 está repetida antes e fica de fora');
+igual(gq.pares.lista.map(p => (p.porAnca ? 'anca ' + p.anca : 'brinco ' + p.brinco)), ['brinco B9', 'anca 102', 'brinco 076000000000101'],
+  'a anca 101 de agora não junta com outro animal: o 076...101 já foi comparado pelo brinco');
+perto(gq.pares.lista[1].ganho, 30, 1e-9, 'anca 102: 310 → 340 kg');
+let gaA = C.ganhoAnimal(qAntes, '2026-12-14', '076000000000102', 340, '102');
+igual([gaA.peso, gaA.ganho, gaA.porAnca], [310, 30, true], 'na hora de pesar: brinco novo, achado pela anca');
+igual([C.ganhoAnimal(qAntes, '2026-12-14', '', 350, '103'), C.ganhoAnimal(qAntes, '2026-12-14', '', 350, ''), C.ganhoAnimal(qAntes, '2026-12-14', 'B9', 300, '102').porAnca],
+  [null, null, false], 'anca repetida ou vazia: nada; achado pelo brinco não olha a anca');
 
 // ---------- lotação (UA = 450 kg) ----------
 let lt = C.lotacao({ cab: 100, peso: 360, area: 50, alvo: 2 });
