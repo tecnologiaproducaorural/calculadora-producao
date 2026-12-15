@@ -1,28 +1,16 @@
-/* Base do aplicativo: dados salvos no celular, abas, arroba do dia, instalação, atualização automática e avisos.
-   As telas ficam em calc.js (ágio), leilao.js e pesagem.js; as contas em contas.js. */
+/* Base do aplicativo: dados salvos no celular, arroba do dia, instalação, atualização automática e avisos.
+   Desde 15/12/2026 o app é só de pesagem (pedido do Gustavo): a tela fica em pesagem.js e as contas em contas.js.
+   Ágio, Leilão e Pasto saíram da tela; as contas deles continuam em contas.js (testadas) e o código das telas está no
+   histórico do repositório (commit 02b7e67). Os dados deles no celular ficam guardados, sem apagar. */
 (function () {
   'use strict';
 
   var VERSAO = '__VERSAO__';       // trocado na montagem (ferramentas/montar.js) pela versão e pelo commit
   var COMPILADO = '__COMPILADO__'; // data e hora da montagem
   var CHAVE = 'calcProducao.v1';
-  var PADRAO = {
-    aba: 'agio',
-    campos: {},
-    un: {
-      'ag-papel': 'compra', 'ag-kgUn': 'kg', 'ag-vpesoUn': 'arr', 'pa-consUn': 'pct',
-      'l-cat': 'bezerro', 'l-lanceUn': 'cab',
-      'lr-bezerroUn': 'arr', 'lr-bezerraUn': 'arr', 'lr-garroteUn': 'arr', 'lr-novilhaUn': 'arr',
-      'lr-boiUn': 'arr', 'lr-vacaUn': 'arr', 'lr-touroUn': 'cab', 'lr-matrizUn': 'cab'
-    }
-  };
-  var ABAS = ['agio', 'leilao', 'pesagem', 'pasto'];
-  var SUF = {
-    lance: { cab: 'por cab.', parc: 'por parcela', kg: 'por kg', arr: 'por @' },
-    preco: { kg: 'por kg', arr: 'por @', cab: 'por cabeça' },
-    peso: { arr: '@', kg: 'kg' },
-    consumo: { pct: '% do PV', g: 'g' }
-  };
+  var PADRAO = { aba: 'pesagem', campos: {}, un: {} };
+  var ABAS = ['pesagem']; // só a pesagem (15/12/2026); quem abria em outra aba cai na pesagem
+  var SUF = {};
 
   function $(id) { return document.getElementById(id); }
   function ler(k, padrao) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : padrao; } catch (e) { return padrao; } }
@@ -153,24 +141,29 @@
     salvar(); avisar('campos');
   }
 
+  // a arroba do dia é opcional: com ela, a pesagem mostra o valor do gado. De R$ 1.000 para cima não é arroba (é valor por
+  // cabeça, que a pesagem não usa): o app avisa e não calcula o valor.
   function mostrarQuando() {
-    var el = $('arroba-quando'), b = base(), cab = b.un === 'cab';
-    $('arroba-rot').textContent = cab ? 'Valor do animal' : 'Arroba do dia';
-    $('arroba-suf').textContent = cab ? 'por cabeça' : 'por @';
+    var el = $('arroba-quando'), b = base();
     el.className = 'dica';
-    if (!(b.valor > 0) || !est.arrobaQuando) { el.textContent = 'Boi gordo (R$ por @) ou valor do animal (R$ por cabeça).'; return; }
-    var d = new Date(est.arrobaQuando), agora = new Date(), antes = cab ? 'O leilão compara por cabeça. ' : '';
+    if (b.un === 'cab') {
+      el.className = 'dica alerta';
+      el.textContent = 'R$ ' + nf(b.valor) + ' por @ está fora do comum. Aqui vai a arroba do boi gordo (ex.: 320,00).';
+      return;
+    }
+    if (!(b.valor > 0) || !est.arrobaQuando) { el.textContent = 'Opcional: com a arroba do boi gordo (R$ por @), a pesagem mostra o valor do gado.'; return; }
+    var d = new Date(est.arrobaQuando), agora = new Date();
     if (d.toDateString() === agora.toDateString()) {
-      el.textContent = antes + (cab ? 'Preenchido' : 'Atualizada') + ' hoje às ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + '.';
+      el.textContent = 'Atualizada hoje às ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + '.';
     } else {
-      el.textContent = antes + (cab ? 'Preenchido' : 'Preenchida') + ' em ' + d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }) + '. Confira ' + (cab ? 'o valor' : 'a cotação') + ' de hoje.';
+      el.textContent = 'Preenchida em ' + d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }) + '. Confira a cotação de hoje.';
       el.className = 'dica alerta';
     }
   }
 
   /* ---------- abas ---------- */
   function trocarAba(aba, inicio) {
-    est.aba = ABAS.indexOf(aba) >= 0 ? aba : 'agio';
+    est.aba = ABAS.indexOf(aba) >= 0 ? aba : ABAS[0];
     ABAS.forEach(function (a) {
       var on = a === est.aba, b = $('aba-' + a), pn = $('painel-' + a);
       if (!b || !pn) return;
@@ -294,7 +287,7 @@
     base: base, arroba: function () { var b = base(); return b.un === 'arr' ? b.valor : NaN; } // só a arroba do dia (R$/@)
   };
 
-  // Começo: as telas (calc.js, leilao.js, pesagem.js) se ligam em App antes do DOMContentLoaded e recebem 'iniciar'.
+  // Começo: a tela (pesagem.js) se liga em App antes do DOMContentLoaded e recebe 'iniciar'.
   document.addEventListener('DOMContentLoaded', function () {
     aplicarCampos();
     mostrarQuando();
