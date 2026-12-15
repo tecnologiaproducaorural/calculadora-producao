@@ -73,19 +73,32 @@ for (let i = 0; i < 6; i++) retangulo(bin, W, 40 + i * 55, 160, 85 + i * 55, 230
 const cs = L.componentes(bin, W, H), ls = L.linhasDeTexto(cs.lista, { nMin: 2 });
 igual(ls.map((l) => [l.n, l.alt]), [[15, 22], [6, 70]], 'acha as duas linhas (15 pequenos e 6 grandes); as barras do código ficam de fora');
 igual(L.escolherLinhas(ls.concat([{ n: 2, alt: 10, y0: 280 }, { n: 3, alt: 12, y0: 290 }]), 2).map((l) => l.n), [15, 6], 'até 2 linhas: a mais alta e a com mais algarismos');
+// barras grossas do código de barras (cada uma passa no filtro de algarismo) não viram linha de texto
+const bin2 = new Uint8Array(W * H);
+for (let i = 0; i < 12; i++) retangulo(bin2, W, 30 + i * 18, 40, 39, 80);
+for (let i = 0; i < 6; i++) retangulo(bin2, W, 40 + i * 55, 160, 85 + i * 55, 230);
+igual(L.linhasDeTexto(L.componentes(bin2, W, H).lista, { nMin: 2 }).map((l) => l.n), [6], 'barras grossas lado a lado: não é linha de algarismos');
+// só os pedaços da linha: as barras logo acima do número grande ficam de fora da imagem da linha
+const cs2 = L.componentes(bin2, W, H), lg = L.linhasDeTexto(cs2.lista, { nMin: 2 })[0], mk = L.mascaraLinha(cs2, W, H, lg);
+igual([mk.g[60 * W + 32], mk.g[200 * W + 60]], [255, 0], 'máscara da linha: barra fora, algarismo dentro');
 
 // ---------- leitura do brinco: uma por quadro, depois votação ----------
 const linha = (texto, alt, y) => ({ texto, conf: 90, alt, y, n: texto.length });
 const r1 = L.leituraBrinco([linha('076123456789012', 22, 110), linha('789012', 70, 160)], [], true);
-igual([r1.sisbov, r1.fonte, r1.confere, r1.manejo, r1.curto], ['076123456789012', 'texto', true, '789012', null], 'SISBOV lido no texto e conferido com o manejo');
+igual([r1.numero, r1.valido, r1.fonte, r1.confere, r1.manejo, r1.curto], ['076123456789012', true, 'texto', true, '789012', null], 'SISBOV lido no texto e conferido com o manejo');
 const r2 = L.leituraBrinco([linha('076123456789612', 22, 110), linha('789012', 70, 160)], [], true);
-igual([r2.sisbov, r2.confere], ['076123456789612', false], 'um algarismo errado: não confere com o manejo');
+igual([r2.numero, r2.confere], ['076123456789612', false], 'um algarismo errado: não confere com o manejo');
 const r3 = L.leituraBrinco([linha('789012', 70, 160)], [{ digitos: '0076123456789012' }], true);
-igual([r3.sisbov, r3.fonte, r3.confere], ['076123456789012', 'barras', true], 'pelas barras, com o manejo batendo');
+igual([r3.numero, r3.fonte, r3.confere], ['076123456789012', 'barras', true], 'pelas barras, com o manejo batendo');
 const r4 = L.leituraBrinco([linha('789012', 70, 160)], [], true);
-igual([r4.sisbov, r4.curto, r4.manejo], [null, null, '789012'], 'brinco SISBOV sem o número completo: não oferece só o manejo');
+igual([r4.numero, r4.curto, r4.manejo], [null, null, '789012'], 'brinco SISBOV sem o número completo: não oferece só o manejo');
 const r5 = L.leituraBrinco([linha('4721', 70, 120), linha('14', 20, 60)], [], false);
-igual([r5.sisbov, r5.curto], [null, '4721'], 'brinco comum: o número grande');
+igual([r5.numero, r5.curto], [null, '4721'], 'brinco comum: o número grande');
+// brinco de amostra (papel): número comprido que não começa com 076 nem 105, com o número grande dentro dele
+const r6 = L.leituraBrinco([linha('123456789012049', 27, 194), linha('901204', 118, 263)], [{ digitos: '38' }], false);
+igual([r6.numero, r6.valido, r6.confere, r6.grande], ['123456789012049', false, true, '901204'], 'número de amostra: vale como número do brinco, conferido pelo número grande');
+const r7 = L.leituraBrinco([linha('12345678901234', 32, 284), linha('123456', 116, 411)], [], true);
+igual([r7.numero, r7.valido, r7.confere], ['12345678901234', false, true], 'número de 14 algarismos também (outro padrão)');
 
 let v = new L.Votacao('brinco'), res;
 igual(v.somar(r2).estado, 'conferindo', 'uma leitura só: ainda conferindo');
@@ -104,6 +117,10 @@ v.somar(r5); v.somar(r5);
 igual(v.resultado().estado, 'conferindo', 'brinco comum duas vezes: conferindo');
 igual([v.somar(r5).texto, v.resultado().estado], ['4721', 'certo'], 'brinco comum três vezes: confirmado');
 igual(L.votarDigitos([{ texto: '1234', peso: 1 }, { texto: '1284', peso: 1 }, { texto: '1234', peso: 1 }]), '1234', 'votação algarismo por algarismo');
+v = new L.Votacao('brinco');
+igual(v.somar(r6).estado, 'conferindo', 'amostra: uma leitura, conferindo');
+res = v.somar(r6);
+igual([res.texto, res.estado, res.sisbov, res.manejo], ['123456789012049', 'certo', false, '901204'], 'amostra: duas leituras que batem com o número grande confirmam (não é SISBOV oficial)');
 
 // ---------- anca ----------
 igual(L.leituraAnca([linha('156', 60, 20), linha('201', 58, 90)]).texto, '156201', 'duas linhas de três (manejo SISBOV marcado três a três) viram um número');
