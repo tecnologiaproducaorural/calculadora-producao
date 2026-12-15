@@ -219,11 +219,12 @@
       var m = (runs[i].larg + runs[i + 1].larg + runs[i + 2].larg + runs[i + 3].larg) / 4, ok = true, k;
       if (m < 0.8) continue;
       for (k = 0; k < 4; k++) if (Math.abs(runs[i + k].larg - m) > m * 0.6) ok = false;
-      if (!ok || runs[i - 1].larg < m * 3) continue; // início: 4 estreitas depois de um branco
+      if (!ok || runs[i - 1].larg < m * 4) continue; // início: 4 estreitas depois de um branco (margem: 10 estreitas no padrão)
       var j = i + 4, dig = '';
       while (j + 10 <= runs.length) {
-        // fim: barra larga, espaço estreito, barra estreita e branco depois
-        if (runs[j].larg > m * 1.7 && j + 3 < runs.length && runs[j + 1].larg < m * 1.7 && runs[j + 2].larg < m * 1.7 && runs[j + 3].larg > m * 3) break;
+        // fim: barra larga, espaço estreito, barra estreita e a margem branca depois (bem mais larga que um espaço largo,
+        // que chega a 3 estreitas: com 3, um par de algarismos que começa igual era tomado pelo fim)
+        if (runs[j].larg > m * 1.7 && j + 3 < runs.length && runs[j + 1].larg < m * 1.7 && runs[j + 2].larg < m * 1.7 && runs[j + 3].larg > m * 4.5) break;
         var bs = [], es = [];
         for (k = 0; k < 10; k++) (k % 2 ? es : bs).push(runs[j + k].larg);
         var a = classificar(bs), b = classificar(es);

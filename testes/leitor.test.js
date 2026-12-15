@@ -36,6 +36,20 @@ const runs = L.faixas(perfil('0076123456789012', 3, 8));
 igual(L.decodificarFaixas(runs), ['0076123456789012'], 'lê as barras (16 dígitos: zero + SISBOV)');
 igual(L.decodificarFaixas(L.faixas(perfil('0076123456789012', 3, 8).reverse()).reverse()), ['0076123456789012'], 'brinco de ponta-cabeça: lido de trás para frente');
 igual(L.decodificarFaixas(L.faixas(perfil('0076123456789012', 3, 4))), [], 'barras largas quase iguais às estreitas: não arrisca');
+// barras finas com largura quebrada (como sai da câmera): o par 89 no fim começa como o fim do código e não pode cortar a leitura
+function perfilSuave(dig, e, razao) {
+  const p = new Float32Array(800).fill(210), barras = []; // pelo (78) dos dois lados, brinco amarelo (210) de 70 a 730
+  let x = 110;
+  sequencia(dig).split('').forEach((c, i) => { const w = (c === 'w' ? razao : 1) * e; if (i % 2 === 0) barras.push([x, x + w]); x += w; });
+  for (let i = 0; i < 800; i++) {
+    if (i < 70 || i >= 730) p[i] = 78;
+    let cob = 0; for (const [a, b] of barras) cob += Math.max(0, Math.min(i + 1, b) - Math.max(i, a));
+    if (cob > 0) p[i] = p[i] * (1 - cob) + 17 * cob;
+  }
+  return p;
+}
+igual([2.48, 2, 3].map((e) => L.decodificarFaixas(L.faixas(perfilSuave('0076000123456789', e, 3)))[0]), ['0076000123456789', '0076000123456789', '0076000123456789'],
+  'barras de 2 a 3 pontos, largas 3 vezes as estreitas: lê o número inteiro');
 // imagem com barras levemente inclinadas
 function imagemBarras(dig, w, h, ang) {
   const g = new Uint8Array(w * h).fill(225), seq = sequencia(dig), t = Math.tan(ang);
