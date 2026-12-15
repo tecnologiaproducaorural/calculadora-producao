@@ -8,7 +8,7 @@ O aplicativo é só de **pesagem** desde 15/12/2026 (antes se chamava Calculador
 
 - **Pesagem:** lote (a pasto) ou baia (confinamento), raça, brinco, peso e observação; conta os animais e faz as médias por lote ou baia (e por raça, quando há mais de uma); com a arroba do dia (opcional, no alto), mostra o valor do gado. Ao finalizar, gera o PDF (mesmas contas da planilha de embarque). Aguenta 1.000 animais, com busca para corrigir qualquer peso. Raça com um toque nos botões.
 - **Ganho de peso:** comparada com uma pesagem anterior (o app sugere a última da mesma fazenda), mostra o GMD do lote ou baia e de cada animal pelo brinco, inclusive na hora de pesar, e vai no PDF.
-- **Abate:** o resultado do frigorífico (peso de carcaça, valor da @ vendida e bonificação) dá o rendimento real e o valor da venda, e vai no PDF.
+- **Abate:** o resultado do frigorífico (peso de carcaça, valor da @ vendida, bonificação e descontos) dá o rendimento real e o valor da venda (venda + bonificação − descontos), e vai no PDF.
 - **Envio:** cada pesagem finalizada vai sozinha para o Google Drive da Produção (sem internet, espera o sinal voltar). "Nova pesagem" deixa tudo em branco para a próxima; as finalizadas continuam salvas.
 
 ## Como instalar no celular

@@ -22,7 +22,8 @@ var CHAVE = 'producao-pesagem-2026'; // a mesma do aplicativo (config.js). Não 
 var COLS_PESAGENS = ['Recebida em', 'Data da pesagem', 'Fazenda', 'Técnico', 'Destino', 'Balança', 'Hora início', 'Hora fim',
   'Cabeças', 'Peso total (kg)', 'Média (kg)', 'Média (@)', 'Rendimento (%)', 'Arroba (R$/@)', 'Valor total (R$)', 'Lotes / baias',
   'PDF', 'Código da pesagem', 'Versão do app', 'Separado por', 'Raças',
-  'Cabeças abatidas', 'Peso de carcaça (kg)', 'Rendimento de carcaça (%)', 'Arroba vendida (R$/@)', 'Bonificação (R$)', 'Valor do abate (R$)'];
+  'Cabeças abatidas', 'Peso de carcaça (kg)', 'Rendimento de carcaça (%)', 'Arroba vendida (R$/@)', 'Bonificação (R$)', 'Valor do abate (R$)',
+  'Descontos do abate (R$)']; // colunas novas sempre no fim (15/12/2026: descontos; o valor do abate já vem com eles tirados)
 var COLS_ANIMAIS = ['Código da pesagem', 'Data da pesagem', 'Fazenda', 'Nº', 'Lote / baia', 'Brinco / ID', 'Peso (kg)', 'Peso (@)', 'Observação',
   'Raça'];
 
@@ -96,7 +97,7 @@ function registrarPesagem_(ss, d, link) {
   var linha = [new Date(), d.data, d.fazenda, d.tecnico, d.destino, d.balanca, d.horaIni, d.horaFim,
     r.cab, r.kgTot, r.mediaKg, r.mediaArr, d.rend, r.arroba, r.valorTot, r.lotes, link, d.id, d.versao,
     d.separar || 'Lote', r.racas,
-    ab.cab, ab.carcacaKg, ab.rendimento, ab.arroba, ab.bonificacao, ab.valorTotal].map(seguro_);
+    ab.cab, ab.carcacaKg, ab.rendimento, ab.arroba, ab.bonificacao, ab.valorTotal, ab.descontos].map(seguro_);
   var col = COLS_PESAGENS.indexOf('Código da pesagem') + 1;
   var n = aba.getLastRow();
   if (n > 1) {
