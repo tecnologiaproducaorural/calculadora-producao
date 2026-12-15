@@ -1,8 +1,8 @@
 {
   "name": "calculadora-producao",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "Calculadora Produção: ágio e quanto pagar, leilão, pesagem com PDF e ganho de peso, lotação e suplementação. Funciona sem internet.",
+  "description": "Calculadora Produção: pesagem de gado com PDF, ganho de peso, resultado do abate e envio ao Google Drive. Funciona sem internet.",
   "scripts": {
     "test": "node testes/contas.test.js && node testes/receptor.test.js",
     "montar": "node ferramentas/montar.js site"

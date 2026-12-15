@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Calculadora Produção",
   "short_name": "Calc Produção",
-  "description": "Ágio e quanto pagar, leilão de gado, pesagem com PDF e ganho de peso, lotação e suplementação. Produção Consultoria Rural. Funciona sem internet.",
+  "description": "Pesagem de gado com PDF, ganho de peso, resultado do abate e envio ao Google Drive. Produção Consultoria Rural. Funciona sem internet.",
   "lang": "pt-BR",
   "start_url": "./index.html",
   "scope": "./",
