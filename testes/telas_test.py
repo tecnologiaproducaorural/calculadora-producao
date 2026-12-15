@@ -272,7 +272,18 @@ try:
         ok(page.get_attribute('#ab-un [data-abun="kg"]', 'aria-pressed') == 'true' and texto(page, '#ab-suf') == 'kg', 'peso de carcaça em kg reconhecido pelo valor')
         ra = texto(page, '#ab-res')
         ok('54,00%' in ra and 'na pesagem: 50,0%' in ra and '113,54 @' in ra and '22,71 @ por cabeça' in ra, 'rendimento real do abate', ra)
-        ok('Digite o valor da @ vendida' in ra, 'sem o valor da @: pede o valor', ra)
+        ok('Digite o valor da venda' in ra, 'sem o valor da venda: pede o valor', ra)
+        page.fill('#ab-arroba', '320')
+        ok(page.get_attribute('#ab-vun [data-abvun="arr"]', 'aria-pressed') == 'true' and '113,54 @ × R$ 320,00' in texto(page, '#ab-res'), 'valor da venda por @ (R$ 320)',
+           texto(page, '#ab-res'))
+        page.fill('#ab-arroba', '21,3333')  # o valor unitário da nota, por kg de carcaça (15/12/2026)
+        ra = texto(page, '#ab-res')
+        ok(page.get_attribute('#ab-vun [data-abvun="kg"]', 'aria-pressed') == 'true' and texto(page, '#ab-vsuf') == 'por kg' and 'Venda\nR$ 36.334,02\n1.703,2 kg × R$ 21,3333' in ra
+           and 'Valor da @\nR$ 320,00\nR$ 21,3333 por kg de carcaça' in ra, 'valor da venda por kg de carcaça: fecha com a nota (R$ 36.334,02)', ra)
+        page.fill('#ab-arroba', '36.334,02')  # o total da nota
+        ra = texto(page, '#ab-res')
+        ok(page.get_attribute('#ab-vun [data-abvun="total"]', 'aria-pressed') == 'true' and texto(page, '#ab-vsuf') == 'da nota' and 'Venda\nR$ 36.334,02\ntotal da nota' in ra,
+           'valor da venda pelo total da nota', ra)
         page.fill('#ab-arroba', '320')
         page.fill('#ab-bonif', '500')
         ra = texto(page, '#ab-res')
@@ -302,6 +313,20 @@ try:
         for trecho in ['RESULTADO DO ABATE', '1.703,2', '113,54', '54,00%', '50,0%', 'R$ 320,00', 'R$ 36.334,08', 'R$ 500,00', 'Descontos (R$)', '-R$ 1.234,56',
                        'R$ 35.599,52', 'R$ 7.119,90', 'R$ 11,29', 'Rendimento de carcaça = peso de carcaça ÷ peso vivo pesado na fazenda.', 'POR LOTE', 'POR RAÇA']:
             ok(trecho in ta, 'PDF do abate tem: ' + trecho, trecho)
+        # pelo total da nota: o PDF mostra a venda da nota e a @ calculada (aqui o total é o mesmo da conta por @)
+        antes_nota = len(RECEBIDOS)
+        page.click('#pz-hist [data-habate]')
+        page.fill('#ab-arroba', '36.334,08')
+        ok(page.get_attribute('#ab-vun [data-abvun="total"]', 'aria-pressed') == 'true', 'total da nota reconhecido pelo valor')
+        page.click('#ab-salvar')
+        ok(esperar(lambda: len(RECEBIDOS) > antes_nota, 15), 'abate pelo total da nota enviado')
+        with page.expect_download() as d:
+            page.click('#pz-baixar')
+        pdfn = os.path.join(SAIDA, 'pesagem-abate-nota.pdf')
+        d.value.save_as(pdfn)
+        tn = subprocess.run(['pdftotext', '-layout', pdfn, '-'], capture_output=True, text=True).stdout
+        for trecho in ['Venda (R$, total da nota)', 'R$ 36.334,08', 'Valor da @ (calculado)', 'R$ 320,00', 'R$ 35.599,52']:
+            ok(trecho in tn, 'PDF pelo total da nota tem: ' + trecho, trecho)
 
         # ---------------- dados continuam depois de fechar ----------------
         page.reload()

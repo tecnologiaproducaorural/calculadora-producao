@@ -403,13 +403,18 @@
 
   /* ---------- resultado do abate (romaneio do frigorífico), lançado na pesagem finalizada ---------- */
   var abateAberto = null;
+  var SUF_VALOR = { arr: 'por @', kg: 'por kg', total: 'da nota' };
   function editorAbate(p, r) {
-    var a = p.abate || {}, un = a.un === 'arr' ? 'arr' : 'kg';
+    var a = p.abate || {}, un = a.un === 'arr' ? 'arr' : 'kg', vun = a.valorUn === 'kg' || a.valorUn === 'total' ? a.valorUn : 'arr';
     return '<div class="editar abate" id="ab-ed" data-id="' + esc(p.id) + '"><h3 class="sub">Resultado do abate</h3>' +
       '<div class="f"><label for="ab-carcaca">Peso de carcaça (total do lote)</label>' +
       '<div class="seg" role="group" aria-label="Unidade do peso de carcaça" id="ab-un"><button type="button" data-abun="kg" aria-pressed="' + (un === 'kg') + '">kg</button><button type="button" data-abun="arr" aria-pressed="' + (un === 'arr') + '">@</button></div>' +
       '<div class="campo"><input id="ab-carcaca" data-pzr="ab" data-ab="carcaca" inputmode="decimal" autocomplete="off" placeholder="do romaneio do frigorífico" value="' + esc(a.carcaca || '') + '"><span class="suf" id="ab-suf">' + (un === 'arr' ? '@' : 'kg') + '</span></div></div>' +
-      '<div class="f"><label for="ab-arroba">Valor da @ vendida</label><div class="campo"><span class="pre">R$</span><input id="ab-arroba" data-pzr="ab" data-ab="arroba" inputmode="decimal" autocomplete="off" placeholder="0,00" value="' + esc(a.arroba || '') + '"><span class="suf">por @</span></div></div>' +
+      '<div class="f"><label for="ab-arroba">Valor da venda</label>' +
+      '<div class="seg" role="group" aria-label="O valor da venda é" id="ab-vun"><button type="button" data-abvun="arr" aria-pressed="' + (vun === 'arr') + '">por @</button>' +
+      '<button type="button" data-abvun="kg" aria-pressed="' + (vun === 'kg') + '">por kg</button><button type="button" data-abvun="total" aria-pressed="' + (vun === 'total') + '">total da nota</button></div>' +
+      '<div class="campo"><span class="pre">R$</span><input id="ab-arroba" data-pzr="ab" data-ab="arroba" inputmode="decimal" autocomplete="off" placeholder="0,00" value="' + esc(a.arroba || '') + '"><span class="suf" id="ab-vsuf">' + SUF_VALOR[vun] + '</span></div>' +
+      '<p class="dica">Como está na nota: por @, por kg de carcaça ou o total. Assim os centavos fecham com a nota.</p></div>' +
       '<div class="f"><label for="ab-bonif">Bonificação (total do lote)</label><div class="campo"><span class="pre">R$</span><input id="ab-bonif" data-pzr="ab" data-ab="bonif" inputmode="decimal" autocomplete="off" placeholder="se tiver" value="' + esc(a.bonif || '') + '"></div></div>' +
       '<div class="f"><label for="ab-desc">Descontos (total do lote)</label><div class="campo"><span class="pre">R$</span><input id="ab-desc" data-pzr="ab" data-ab="desc" inputmode="decimal" autocomplete="off" placeholder="Funrural, taxas... se tiver" value="' + esc(a.desc || '') + '"></div></div>' +
       '<div class="f"><label for="ab-cab">Cabeças abatidas</label><div class="campo"><input id="ab-cab" data-pzr="ab" data-ab="cab" inputmode="numeric" autocomplete="off" placeholder="' + r.cab + '" value="' + esc(a.cab || '') + '"></div></div>' +
@@ -423,14 +428,16 @@
     h += A.lin('Rendimento de carcaça', nf(ab.rend, 2) + '%' + (isFinite(ab.rendPesagem) ? '<small>na pesagem: ' + nf(ab.rendPesagem, 1) + '%</small>' : ''), 'forte');
     h += A.lin('Carcaça', nf(ab.arr) + ' @<small>' + nf(ab.arrCab) + ' @ por cabeça</small>');
     if (isFinite(ab.total)) {
-      h += A.lin('Venda', brl(ab.bruto));
+      h += A.lin('Venda', brl(ab.bruto) + '<small>' + (ab.valorUn === 'total' ? 'total da nota'
+        : (ab.valorUn === 'kg' ? nf(ab.carcKg, 1) + ' kg × R$ ' + A.nfx(ab.valorDig, 6) : nf(ab.arr) + ' @ × ' + brl(ab.valorDig))) + '</small>');
+      if (ab.valorUn !== 'arr') h += A.lin('Valor da @', brl(ab.arroba) + '<small>R$ ' + A.nfx(ab.kgCarc, 4) + ' por kg de carcaça</small>');
       if (ab.bonif) h += A.lin('Bonificação', brl(ab.bonif));
       if (ab.desc) h += A.lin('Descontos', '−' + brl(ab.desc), 'neg');
       h += A.lin('Valor total', brl(ab.total) + (ab.desc ? '<small>venda + bonificação − descontos</small>' : ''), 'forte');
       h += A.lin('Por cabeça', brl(ab.porCab) + '<small>' + brl(ab.porKgVivo) + ' por kg vivo</small>');
     }
     h += '</div>';
-    if (!isFinite(ab.total)) h += '<p class="nota">Digite o valor da @ vendida para ver o valor da venda.</p>';
+    if (!isFinite(ab.total)) h += '<p class="nota">Digite o valor da venda (por @, por kg ou o total da nota) para ver o valor.</p>';
     return h + A.avisos(ab.avisos);
   }
   function pesagemDoAbate() { var ed = $('ab-ed'); return ed ? acharHist(ed.getAttribute('data-id')) : null; }
@@ -441,6 +448,10 @@
     salvarHist();
     $('ab-res').innerHTML = resultadoAbateHtml(h, resumo(h));
     var s = $('pz-hist').querySelector('[data-hstatus="' + esc(h.id) + '"]'); if (s) s.innerHTML = statusHist(h);
+  }
+  function aplicarVunAbate(v) {
+    document.querySelectorAll('#ab-vun button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-abvun') === v)); });
+    $('ab-vsuf').textContent = SUF_VALOR[v] || SUF_VALOR.arr;
   }
   function aplicarUnAbate(un) {
     document.querySelectorAll('#ab-un button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-abun') === un)); });
@@ -456,6 +467,13 @@
       else if (!h.abate.unManual) { // kg ou @ pelo valor digitado
         var u = Contas.unidadeCarcaca(Contas.lerNumero(t.value), resumo(h).kgTot);
         if (u && u !== (h.abate.un || 'kg')) { h.abate.un = u; aplicarUnAbate(u); }
+      }
+    }
+    if (k === 'arroba') { // valor da venda: por @, por kg de carcaça ou o total da nota, pelo valor digitado
+      if (!t.value.trim()) delete h.abate.valorUnManual;
+      else if (!h.abate.valorUnManual) {
+        var vu = Contas.unidadeValorAbate(Contas.lerNumero(t.value));
+        if (vu && vu !== (h.abate.valorUn || 'arr')) { h.abate.valorUn = vu; aplicarVunAbate(vu); }
       }
     }
     abateMudou(h);
@@ -583,6 +601,12 @@
         abateAberto = abateAberto === ida ? null : ida; renderHist();
         if (abateAberto && $('ab-ed')) { $('ab-ed').scrollIntoView({ behavior: 'smooth', block: 'start' }); if (!$('ab-carcaca').value) $('ab-carcaca').focus({ preventScroll: true }); }
         return;
+      }
+      if (b.hasAttribute('data-abvun')) {
+        var hv = pesagemDoAbate(); if (!hv) return;
+        var vv = b.getAttribute('data-abvun');
+        hv.abate = hv.abate || {}; hv.abate.valorUn = vv === 'kg' || vv === 'total' ? vv : 'arr'; hv.abate.valorUnManual = true;
+        aplicarVunAbate(hv.abate.valorUn); abateMudou(hv); return;
       }
       if (b.hasAttribute('data-abun')) {
         var hb = pesagemDoAbate(); if (!hb) return;

@@ -87,7 +87,7 @@
       };
       if (ab.ok) { // resultado do abate, quando já lançado
         corpo.abate = { cab: ab.cab, carcacaKg: arred(ab.carcKg, 1), arrobas: arred(ab.arr, 2), rendimento: arred(ab.rend, 2),
-          arroba: isFinite(ab.arroba) ? ab.arroba : '', bonificacao: ab.bonif || '', descontos: ab.desc ? arred(ab.desc, 2) : '',
+          arroba: isFinite(ab.arroba) ? arred(ab.arroba, 2) : '', bonificacao: ab.bonif || '', descontos: ab.desc ? arred(ab.desc, 2) : '',
           valorTotal: arred(ab.total, 2) };
       }
       // Sem cabeçalho próprio: assim o navegador manda direto, sem consulta prévia (o Google não aceita a consulta)

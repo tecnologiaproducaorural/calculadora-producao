@@ -376,7 +376,10 @@
      carcaça TOTAL do lote), un: 'kg' | 'arr', cab (abatidas; vazio = as pesadas), arroba (R$/@ vendida), bonif (R$, total),
      desc (R$, total: descontos do romaneio, como Funrural e taxas; 15/12/2026) }, com números ou textos digitados.
      Rendimento real = carcaça ÷ peso vivo pesado na fazenda (das cabeças abatidas).
-     Valor total = venda (@ × valor da @) + bonificação − descontos. Desconto digitado com sinal de menos conta igual. */
+     Valor total = venda + bonificação − descontos. Desconto digitado com sinal de menos conta igual.
+     Valor da venda (15/12/2026, para fechar os centavos com a nota do frigorífico): o campo `arroba` (o nome ficou, para
+     não perder dados salvos) é por @, por kg de carcaça ou o total da nota, conforme `valorUn` ('arr' | 'kg' | 'total';
+     sem valorUn = por @, como antes). Venda = @ × valor, kg de carcaça × valor ou o próprio total. */
   function numOuTexto(v) { return typeof v === 'number' ? v : lerNumero(v); }
   function resultadoAbate(res, ab) {
     ab = ab || {};
@@ -386,18 +389,27 @@
     var cabDig = numOuTexto(ab.cab), cab = pos(cabDig) ? Math.round(cabDig) : res.cab;
     var kgVivo = cab === res.cab ? res.kgTot : res.mediaKg * cab;
     var carcKg = un === 'arr' ? carc * 15 : carc;
-    var A = numOuTexto(ab.arroba), B = numOuTexto(ab.bonif), D = numOuTexto(ab.desc);
+    var V = numOuTexto(ab.arroba), B = numOuTexto(ab.bonif), D = numOuTexto(ab.desc);
+    var vun = ab.valorUn === 'kg' || ab.valorUn === 'total' ? ab.valorUn : 'arr';
     var o = { ok: true, avisos: [], cab: cab, un: un, kgVivo: kgVivo, carcKg: carcKg, arr: carcKg / 15, rend: carcKg / kgVivo * 100,
-      rendPesagem: res.rend, arroba: pos(A) ? A : NaN, bonif: isFinite(B) ? B : 0, desc: isFinite(D) ? Math.abs(D) : 0 };
+      rendPesagem: res.rend, valorUn: vun, valorDig: pos(V) ? V : NaN, bonif: isFinite(B) ? B : 0, desc: isFinite(D) ? Math.abs(D) : 0 };
     o.arrCab = o.arr / cab; o.kgCab = carcKg / cab;
-    o.bruto = isFinite(o.arroba) ? o.arr * o.arroba : NaN;
+    o.bruto = !pos(V) ? NaN : (vun === 'total' ? V : (vun === 'kg' ? V * carcKg : V * o.arr));
+    o.arroba = !pos(V) ? NaN : (vun === 'arr' ? V : o.bruto / o.arr); // R$ por @: digitado ou calculado
+    o.kgCarc = !pos(V) ? NaN : (vun === 'kg' ? V : o.arroba / 15);   // R$ por kg de carcaça
     o.total = isFinite(o.bruto) ? o.bruto + o.bonif - o.desc : NaN;
     o.porCab = o.total / cab; o.porKgVivo = o.total / kgVivo; o.porArr = o.total / o.arr;
     if (o.rend < 40 || o.rend > 68) o.avisos.push('Rendimento de ' + nf(o.rend, 1) + '% está fora do comum. Confira se o peso de carcaça é o total do lote e se está em ' + (un === 'arr' ? '@' : 'kg') + '.');
     if (cab > res.cab) o.avisos.push('Mais cabeças abatidas (' + cab + ') do que pesadas (' + res.cab + '). Confira.');
     if (isFinite(o.bruto) && o.desc > o.bruto) o.avisos.push('Os descontos (R$ ' + nf(o.desc, 2) + ') passam do valor da venda (R$ ' + nf(o.bruto, 2) + '). Confira.');
+    if (isFinite(o.arroba) && (o.arroba < 100 || o.arroba > 1000)) {
+      o.avisos.push('Dá R$ ' + nf(o.arroba, 2) + ' por @, fora do comum. Confira o valor da venda e se ele é por @, por kg de carcaça ou o total da nota.');
+    }
     return o;
   }
+  /* Valor da venda do abate pelo valor digitado (como no resto do app): abaixo de R$ 100 é por kg de carcaça (o valor
+     unitário da nota); de R$ 100 a R$ 999 é por @; de R$ 1.000 para cima é o total da nota. '' = nada digitado. */
+  function unidadeValorAbate(v) { if (!pos(v)) return ''; return v < 100 ? 'kg' : (v < 1000 ? 'arr' : 'total'); }
   /* Peso de carcaça total: em kg ou em @? Os dois diferem 15 vezes, e o rendimento fica entre 30% e 85%: só um serve. '' = nenhum. */
   function unidadeCarcaca(v, kgVivo) {
     if (!pos(v) || !pos(kgVivo)) return '';
@@ -559,7 +571,7 @@
     UA_KG: UA_KG, lotacao: lotacao, suplementacao: suplementacao,
     lerNumero: lerNumero, fatorPrazo: fatorPrazo, animal: animal, compra: compra, venda: venda, agioPreco: agioPreco, fatorKgArroba: fatorKgArroba,
     resumoPesagem: resumoPesagem, chaveLote: chaveLote, chaveRaca: chaveRaca, nomeGrupo: nomeGrupo, DIAS_MES: DIAS_MES,
-    resultadoAbate: resultadoAbate, unidadeCarcaca: unidadeCarcaca,
+    resultadoAbate: resultadoAbate, unidadeCarcaca: unidadeCarcaca, unidadeValorAbate: unidadeValorAbate,
     leilao: leilao, fatorParcelas: fatorParcelas, refPorCabeca: refPorCabeca,
     unidadeProvavel: unidadeProvavel, unidadeBase: unidadeBase, FAIXAS: FAIXAS, faixaPeso: faixaPeso, conferirFaixa: conferirFaixa,
     BANDA_AGIO: BANDA_AGIO, semaforoAgio: semaforoAgio

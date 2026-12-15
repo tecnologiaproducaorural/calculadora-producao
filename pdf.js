@@ -123,10 +123,13 @@
           ['Rendimento na pesagem', isFinite(ab.rendPesagem) ? nf(ab.rendPesagem, 1) + '%' : '-', 'Média por cabeça (@)', nf(ab.arrCab)]
         ];
         if (isFinite(ab.total)) {
-          linhasAb.push(['Valor da @ vendida (R$/@)', brl(ab.arroba), 'Venda (R$)', brl(ab.bruto)]);
+          // o valor da venda como veio da nota: por @, por kg de carcaça ou o total
+          if (ab.valorUn === 'kg') linhasAb.push(['Valor do kg de carcaça (R$/kg)', 'R$ ' + A.nfx(ab.valorDig, 6), 'Venda (R$)', brl(ab.bruto)]);
+          else if (ab.valorUn === 'total') linhasAb.push(['Valor da @ (calculado)', brl(ab.arroba), 'Venda (R$, total da nota)', brl(ab.bruto)]);
+          else linhasAb.push(['Valor da @ vendida (R$/@)', brl(ab.arroba), 'Venda (R$)', brl(ab.bruto)]);
           linhasAb.push(['Bonificação (R$)', ab.bonif ? brl(ab.bonif) : '-', 'Descontos (R$)', ab.desc ? '-' + brl(ab.desc) : '-']);
           linhasAb.push(['Valor total (R$)', brl(ab.total), 'Valor por cabeça (R$)', brl(ab.porCab)]);
-          linhasAb.push(['Valor por kg vivo (R$)', brl(ab.porKgVivo), '', '']);
+          linhasAb.push(['Valor por kg vivo (R$)', brl(ab.porKgVivo)].concat(ab.valorUn === 'kg' ? ['Valor da @ (calculado)', brl(ab.arroba)] : ['', '']));
         }
         y = tabela(doc, Object.assign({}, base, {
           startY: y, body: linhasAb,
