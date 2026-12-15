@@ -57,8 +57,8 @@ Se algo falhar, corrigir antes de publicar. Conta nova: teste novo em `testes/co
   tesseract.js-core 7.0.0 e o modelo `eng` 4.0.0_best_int de @tesseract.js-data/eng 1.0.0, publicado como
   `ocr/eng.traineddata.bin` para nenhum servidor abrir o .gz no caminho) vêm do npm na montagem.
 - O leitor vai para `ocr/` no site (uns 7 MB; o celular baixa só um dos dois núcleos, com ou sem SIMD: cerca de 5 MB pela
-  internet). O `montar.js` confere o SHA-256 de cada arquivo do npm (lista `LEITOR`): versão nova do Tesseract = trocar as
-  versões no package.json E os SHA-256, testar e só então publicar. `ocr/` fica FORA da lista do `sw.js`: o `leitor.js`
+  internet). O `montar.js` confere o SHA-256 de cada arquivo do npm (`ferramentas/leitor-sha256.json`): versão nova do
+  Tesseract = trocar as versões no package.json E os SHA-256 desse arquivo, testar e só então publicar. `ocr/` fica FORA da lista do `sw.js`: o `leitor.js`
   baixa uma vez (4 s depois de abrir o app, com internet, se o celular não estiver em economia de dados), confere o SHA-256
   e guarda no cache `pesagem-leitor-<chave>` (a chave muda só quando os arquivos mudam). Esse cache não começa com
   `calc-producao-`, então o `sw.js` não o apaga a cada versão; o `leitor.js` apaga os `pesagem-leitor-` antigos.

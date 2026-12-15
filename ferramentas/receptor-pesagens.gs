@@ -25,7 +25,7 @@ var COLS_PESAGENS = ['Recebida em', 'Data da pesagem', 'Fazenda', 'Técnico', 'D
   'Cabeças abatidas', 'Peso de carcaça (kg)', 'Rendimento de carcaça (%)', 'Arroba vendida (R$/@)', 'Bonificação (R$)', 'Valor do abate (R$)',
   'Descontos do abate (R$)']; // colunas novas sempre no fim (15/12/2026: descontos; o valor do abate já vem com eles tirados)
 var COLS_ANIMAIS = ['Código da pesagem', 'Data da pesagem', 'Fazenda', 'Nº', 'Lote / baia', 'Brinco / ID', 'Peso (kg)', 'Peso (@)', 'Observação',
-  'Raça'];
+  'Raça', 'Anca']; // colunas novas sempre no fim (15/12/2026: anca, o número marcado a fogo, campo à parte do brinco)
 
 function doGet() {
   return json_({ ok: true, servico: 'Receptor de pesagens da Calculadora Produção' });
@@ -127,12 +127,19 @@ function registrarAnimais_(ss, d) {
   var rend = Number(d.rend);
   var linhas = (d.animais || []).map(function (a) {
     var arr = rend > 0 && rend < 100 ? Math.round(a.peso * rend / 100 / 15 * 100) / 100 : '';
-    return [d.id, d.data, d.fazenda, a.n, a.lote, a.brinco, a.peso, arr, a.obs, a.raca].map(seguro_);
+    return [d.id, d.data, d.fazenda, a.n, a.lote, comoTexto_(a.brinco), a.peso, arr, a.obs, a.raca, comoTexto_(a.anca || '')].map(seguro_);
   });
   if (linhas.length) aba.getRange(aba.getLastRow() + 1, 1, linhas.length, COLS_ANIMAIS.length).setValues(linhas);
 }
 
 /* Texto que começa com = + - @ viraria fórmula na planilha: entra como texto. */
+// Número de brinco que a planilha estragaria: o SISBOV começa com 076 (o zero sumiria) e tem 15 dígitos (viraria 7,6E+13).
+// Com o apóstrofo na frente, o Google Planilhas guarda como texto, com todos os dígitos.
+function comoTexto_(v) {
+  var s = v === null || v === undefined ? '' : String(v);
+  return /^\d+$/.test(s) && (s.charAt(0) === '0' || s.length >= 12) ? "'" + s : s;
+}
+
 function seguro_(v) {
   if (v === null || v === undefined) return '';
   if (typeof v === 'string' && /^[=+\-@]/.test(v)) return "'" + v;
