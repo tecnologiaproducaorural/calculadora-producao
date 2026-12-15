@@ -1,4 +1,4 @@
-/* Contas da Calculadora Produção.
+/* Contas da Pesagem Produção (antes Calculadora Produção).
    Este arquivo não mexe na tela: as mesmas funções rodam no celular e nos testes (node testes/contas.test.js).
    Arroba (@) = 15 kg de carcaça. Arrobas por cabeça = peso vivo (kg) x rendimento de carcaça / 15. */
 (function (raiz) {

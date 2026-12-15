@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Calculadora Produção</title>
+<title>Pesagem Produção</title>
 <meta name="description" content="Pesagem de gado da Produção Consultoria Rural: lote ou baia, médias, PDF, ganho de peso, resultado do abate e envio ao Google Drive. Funciona sem internet.">
 <meta name="theme-color" content="#F6F3EC">
 <link rel="manifest" href="manifest.webmanifest">
@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Calc Produção">
+<meta name="apple-mobile-web-app-title" content="Pesagem Produção">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
 @font-face{font-family:Inter;font-weight:400;font-style:normal;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format('woff2')}
@@ -180,7 +180,7 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:8px 16px 24px
 <div class="faixa" id="faixa" hidden><span id="faixa-txt"></span><button type="button" id="faixa-btn">Atualizar agora</button></div>
 <header class="topo">
   <img src="img/logo-producao.png" alt="Produção Consultoria Rural" width="85" height="46">
-  <h1>Calculadora Pecuária</h1>
+  <h1>Pesagem de Gado</h1>
 </header>
 <main>
   <div class="pendentes" id="pendentes" role="status" hidden><span id="pend-txt"></span><button type="button" id="pend-btn">Enviar agora</button></div>
@@ -264,7 +264,7 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:8px 16px 24px
   </section>
 
   <details class="card como">
-    <summary>Como a calculadora faz as contas</summary>
+    <summary>Como o app faz as contas</summary>
     <ul>
       <li><b>Arroba (@)</b> = 15 kg de carcaça. Arrobas por cabeça = peso vivo × rendimento ÷ 15. Com 50%, é o mesmo que peso ÷ 30.</li>
       <li><b>Rendimento de carcaça:</b> nos dados da pesagem (50% se não mudar). Boi gordo costuma ficar entre 52% e 55%; vaca, um pouco menos.</li>
