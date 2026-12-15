@@ -1,7 +1,8 @@
 /* Tela de PESAGEM: lote (a pasto) ou baia (confinamento), raça, brinco, peso e observação; contagem e médias por lote ou
    baia; valor com a arroba do dia; finalizar gera o PDF (pdf.js). Mesmas contas da planilha "Pesagem_Embarque"
    (aba Resumo). Tudo fica salvo no celular; a pesagem finalizada vai sozinha para o Drive da Produção (envio.js).
-   Depois do abate, o resultado do frigorífico (peso de carcaça, @ vendida, bonificação) é lançado na pesagem finalizada.
+   Depois do abate, o resultado do frigorífico (peso de carcaça, @ vendida, bonificação e descontos) é lançado na pesagem
+   finalizada.
    Ganho de peso (14/12/2026): comparada com uma pesagem anterior (escolhida ou a última da mesma fazenda), mostra o GMD
    do total, de cada lote ou baia e de cada animal pelo brinco; ao pesar, já mostra o ganho do animal (Contas.ganhoPeso). */
 (function () {
@@ -410,6 +411,7 @@
       '<div class="campo"><input id="ab-carcaca" data-pzr="ab" data-ab="carcaca" inputmode="decimal" autocomplete="off" placeholder="do romaneio do frigorífico" value="' + esc(a.carcaca || '') + '"><span class="suf" id="ab-suf">' + (un === 'arr' ? '@' : 'kg') + '</span></div></div>' +
       '<div class="f"><label for="ab-arroba">Valor da @ vendida</label><div class="campo"><span class="pre">R$</span><input id="ab-arroba" data-pzr="ab" data-ab="arroba" inputmode="decimal" autocomplete="off" placeholder="0,00" value="' + esc(a.arroba || '') + '"><span class="suf">por @</span></div></div>' +
       '<div class="f"><label for="ab-bonif">Bonificação (total do lote)</label><div class="campo"><span class="pre">R$</span><input id="ab-bonif" data-pzr="ab" data-ab="bonif" inputmode="decimal" autocomplete="off" placeholder="se tiver" value="' + esc(a.bonif || '') + '"></div></div>' +
+      '<div class="f"><label for="ab-desc">Descontos (total do lote)</label><div class="campo"><span class="pre">R$</span><input id="ab-desc" data-pzr="ab" data-ab="desc" inputmode="decimal" autocomplete="off" placeholder="Funrural, taxas... se tiver" value="' + esc(a.desc || '') + '"></div></div>' +
       '<div class="f"><label for="ab-cab">Cabeças abatidas</label><div class="campo"><input id="ab-cab" data-pzr="ab" data-ab="cab" inputmode="numeric" autocomplete="off" placeholder="' + r.cab + '" value="' + esc(a.cab || '') + '"></div></div>' +
       '<div id="ab-res">' + resultadoAbateHtml(p, r) + '</div>' +
       '<div class="acoes"><button type="button" class="btn peq" id="ab-salvar">Atualizar PDF e enviar</button><button type="button" class="btn sec peq" id="ab-fechar">Fechar</button></div></div>';
@@ -423,7 +425,8 @@
     if (isFinite(ab.total)) {
       h += A.lin('Venda', brl(ab.bruto));
       if (ab.bonif) h += A.lin('Bonificação', brl(ab.bonif));
-      h += A.lin('Valor total', brl(ab.total), 'forte');
+      if (ab.desc) h += A.lin('Descontos', '−' + brl(ab.desc), 'neg');
+      h += A.lin('Valor total', brl(ab.total) + (ab.desc ? '<small>venda + bonificação − descontos</small>' : ''), 'forte');
       h += A.lin('Por cabeça', brl(ab.porCab) + '<small>' + brl(ab.porKgVivo) + ' por kg vivo</small>');
     }
     h += '</div>';
