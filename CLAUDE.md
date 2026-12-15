@@ -18,6 +18,11 @@ continuam com o nome antigo de propósito: trocar quebraria os apps instalados, 
   Se um teste ou a montagem falhar, **nada é publicado** e a versão anterior continua no ar.
 - A versão sai sozinha (`version` do package.json + commit, ex.: `1.0.0-a1b2c3d`) e aparece no rodapé do app.
   Os celulares se atualizam na próxima vez que abrirem o app com internet. Mudança grande: subir `version`.
+- Às vezes o último passo (deploy-pages) falha do lado do GitHub com "No artifacts named github-pages were found",
+  mesmo com os testes e a montagem certos (commits ef607bb e e5746d6). Nada muda no ar. Basta rodar de novo ("Re-run
+  jobs", logado no GitHub) ou mandar outro commit. Para conferir: o rodapé do app (ou `app.js`, `VERSAO`) mostra o commit.
+- Mudança que tira ou junta muita coisa: mandar tudo num ramo, conferir e juntar na `main` de uma vez (pull request com
+  squash), para o app no ar nunca ficar com metade dos arquivos.
 
 ## Antes de mandar qualquer mudança
 1. `npm install && npm test` (contas e receptor do Drive)
