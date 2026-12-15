@@ -350,7 +350,18 @@ perto(ab.rend, 1300 / (630.8 * 4) * 100, 1e-9, 'rendimento das abatidas');
 igual(C.resultadoAbate(rp, { carcaca: '1.703,16', cab: '6' }).avisos.some(a => a.indexOf('Mais cabeças abatidas') >= 0), true, 'aviso: mais abatidas que pesadas');
 igual(C.resultadoAbate(rp, { carcaca: '300' }).avisos.some(a => a.indexOf('fora do comum') >= 0), true, 'aviso: rendimento fora do comum');
 igual(C.resultadoAbate(rp, { carcaca: '' }).ok, false, 'sem peso de carcaça, sem resultado');
-igual(C.resultadoAbate(rp, { carcaca: '1.703,16', arroba: '320', bonif: '-200' }).bonif, -200, 'desconto entra como bonificação negativa');
+igual(C.resultadoAbate(rp, { carcaca: '1.703,16', arroba: '320', bonif: '-200' }).bonif, -200, 'bonificação negativa continua valendo (pesagens de antes dos descontos)');
+// descontos do romaneio (Funrural, taxas...), pedido do Gustavo em 15/12/2026
+ab = C.resultadoAbate(rp, { carcaca: '1.703,16', un: 'kg', arroba: '320', bonif: '500', desc: '1.234,56' });
+perto(ab.desc, 1234.56, 1e-9, 'descontos do romaneio');
+perto(ab.total, 113.544 * 320 + 500 - 1234.56, 1e-9, 'valor total = venda + bonificação − descontos');
+perto(ab.porCab, (113.544 * 320 + 500 - 1234.56) / 5, 1e-9, 'por cabeça já sem os descontos');
+perto(ab.porKgVivo, (113.544 * 320 + 500 - 1234.56) / 3154, 1e-9, 'por kg vivo já sem os descontos');
+igual(ab.avisos.length, 0, 'descontos normais: sem aviso');
+igual(C.resultadoAbate(rp, { carcaca: '1.703,16', arroba: '320', desc: '-1.234,56' }).desc, 1234.56, 'desconto digitado com sinal de menos conta igual');
+igual(C.resultadoAbate(rp, { carcaca: '1.703,16', arroba: '320' }).desc, 0, 'sem descontos');
+igual(C.resultadoAbate(rp, { carcaca: '1.703,16', arroba: '320', desc: '50.000' }).avisos.some(a => a.indexOf('passam do valor da venda') >= 0), true,
+  'aviso: descontos maiores que a venda');
 igual([C.unidadeCarcaca(1703.16, 3154), C.unidadeCarcaca(113.54, 3154), C.unidadeCarcaca(22.7, 3154), C.unidadeCarcaca(NaN, 3154)], ['kg', 'arr', '', ''],
   'peso de carcaça total: kg ou @ pelo valor');
 

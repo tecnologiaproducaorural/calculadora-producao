@@ -117,10 +117,13 @@ ok(l5[COLS_P.indexOf('Separado por')] === 'Lote' && l5[COLS_P.indexOf('Raças')]
   'aplicativo antigo continua funcionando (por lote, sem raça)');
 
 // 5b. resultado do abate lançado depois: a mesma linha da pesagem ganha as colunas do abate
-post(Object.assign({}, base, { id: 'pz4', nome: 'Conf.pdf', separar: 'Baia', abate: { cab: 5, carcacaKg: 1703.2, rendimento: 54, arroba: 320, bonificacao: 500, valorTotal: 36834.08 } }));
+post(Object.assign({}, base, { id: 'pz4', nome: 'Conf.pdf', separar: 'Baia',
+  abate: { cab: 5, carcacaKg: 1703.2, rendimento: 54, arroba: 320, bonificacao: 500, descontos: 1234.56, valorTotal: 35599.52 } }));
 const l4b = abaP.linhas.filter((l) => l[COLS_P.indexOf('Código da pesagem')] === 'pz4');
-ok(l4b.length === 1 && l4b[0][COLS_P.indexOf('Rendimento de carcaça (%)')] === 54 && l4b[0][COLS_P.indexOf('Valor do abate (R$)')] === 36834.08 &&
+ok(l4b.length === 1 && l4b[0][COLS_P.indexOf('Rendimento de carcaça (%)')] === 54 && l4b[0][COLS_P.indexOf('Valor do abate (R$)')] === 35599.52 &&
   l4b[0][COLS_P.indexOf('Bonificação (R$)')] === 500 && l4b[0][COLS_P.indexOf('Cabeças abatidas')] === 5, 'abate na mesma linha da pesagem, sem duplicar');
+ok(l4b[0][COLS_P.indexOf('Descontos do abate (R$)')] === 1234.56 && COLS_P[COLS_P.length - 1] === 'Descontos do abate (R$)',
+  'descontos do abate numa coluna nova, no fim (nada muda de lugar nas planilhas antigas)');
 ok(l5[COLS_P.indexOf('Peso de carcaça (kg)')] === '' && l5.length === COLS_P.length, 'pesagem sem abate: colunas do abate vazias');
 
 // 6. planilha criada pela versão antiga do receptor: os títulos são completados, os dados ficam como estão

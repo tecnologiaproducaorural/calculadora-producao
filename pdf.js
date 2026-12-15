@@ -124,15 +124,17 @@
         ];
         if (isFinite(ab.total)) {
           linhasAb.push(['Valor da @ vendida (R$/@)', brl(ab.arroba), 'Venda (R$)', brl(ab.bruto)]);
-          linhasAb.push(['Bonificação (R$)', ab.bonif ? brl(ab.bonif) : '-', 'Valor total (R$)', brl(ab.total)]);
-          linhasAb.push(['Valor por cabeça (R$)', brl(ab.porCab), 'Valor por kg vivo (R$)', brl(ab.porKgVivo)]);
+          linhasAb.push(['Bonificação (R$)', ab.bonif ? brl(ab.bonif) : '-', 'Descontos (R$)', ab.desc ? '-' + brl(ab.desc) : '-']);
+          linhasAb.push(['Valor total (R$)', brl(ab.total), 'Valor por cabeça (R$)', brl(ab.porCab)]);
+          linhasAb.push(['Valor por kg vivo (R$)', brl(ab.porKgVivo), '', '']);
         }
         y = tabela(doc, Object.assign({}, base, {
           startY: y, body: linhasAb,
           columnStyles: { 0: { fillColor: CREME, fontStyle: 'bold', cellWidth: 46 }, 1: { halign: 'right' }, 2: { fillColor: CREME, fontStyle: 'bold', cellWidth: 52 }, 3: { halign: 'right' } }
         })) + 4;
         doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor.apply(doc, CINZA);
-        doc.text('Rendimento de carcaça = peso de carcaça ÷ peso vivo pesado na fazenda.', M, y + 1);
+        doc.text('Rendimento de carcaça = peso de carcaça ÷ peso vivo pesado na fazenda.' +
+          (isFinite(ab.total) ? '  Valor total = venda + bonificação - descontos.' : ''), M, y + 1);
         y += 7;
       }
 

@@ -277,25 +277,30 @@ try:
         page.fill('#ab-bonif', '500')
         ra = texto(page, '#ab-res')
         ok('R$ 36.334,08' in ra and 'R$ 500,00' in ra and 'R$ 36.834,08' in ra and 'R$ 7.366,82' in ra and 'R$ 11,68 por kg vivo' in ra, 'valor da venda do abate', ra)
-        ok('falta atualizar o PDF' in texto(page, '#pz-hist') and page.evaluate("document.activeElement.id") == 'ab-bonif', 'lembra de atualizar o PDF, sem tirar o cursor')
+        page.fill('#ab-desc', '1.234,56')  # descontos do romaneio (15/12/2026): venda + bonificação − descontos
+        ra = texto(page, '#ab-res')
+        ok('Descontos\n−R$ 1.234,56' in ra and 'Valor total\nR$ 35.599,52\nvenda + bonificação − descontos' in ra and 'R$ 7.119,90' in ra and 'R$ 11,29 por kg vivo' in ra,
+           'descontos tirados do valor do abate', ra)
+        ok('falta atualizar o PDF' in texto(page, '#pz-hist') and page.evaluate("document.activeElement.id") == 'ab-desc', 'lembra de atualizar o PDF, sem tirar o cursor')
         page.screenshot(path=os.path.join(SAIDA, 'abate.png'), full_page=True)
         antes_abate = len(RECEBIDOS)
         page.click('#ab-salvar')
         page.wait_for_selector('#pz-pdf:not([hidden])', timeout=20000)
-        ok(page.is_hidden('#ab-ed') and 'Abate: rendimento 54,0% · R$ 36.834,08' in texto(page, '#pz-hist') and 'falta atualizar' not in texto(page, '#pz-hist'),
+        ok(page.is_hidden('#ab-ed') and 'Abate: rendimento 54,0% · R$ 35.599,52' in texto(page, '#pz-hist') and 'falta atualizar' not in texto(page, '#pz-hist'),
            'abate salvo na pesagem', texto(page, '#pz-hist'))
         ok(esperar(lambda: len(RECEBIDOS) > antes_abate, 15), 'abate enviado para a Produção')
         if len(RECEBIDOS) > antes_abate:
             ca = RECEBIDOS[-1]['corpo']
-            ok(ca['id'] == RECEBIDOS[0]['corpo']['id'] and ca['abate']['rendimento'] == 54 and ca['abate']['valorTotal'] == 36834.08 and ca['abate']['bonificacao'] == 500
+            ok(ca['id'] == RECEBIDOS[0]['corpo']['id'] and ca['abate']['rendimento'] == 54 and ca['abate']['valorTotal'] == 35599.52 and ca['abate']['bonificacao'] == 500
+               and ca['abate']['descontos'] == 1234.56
                and ca['abate']['cab'] == 5 and ca['abate']['carcacaKg'] == 1703.2, 'envio leva o abate, na mesma pesagem', json.dumps(ca.get('abate')))
         with page.expect_download() as d:
             page.click('#pz-baixar')
         pdfa = os.path.join(SAIDA, 'pesagem-abate.pdf')
         d.value.save_as(pdfa)
         ta = subprocess.run(['pdftotext', '-layout', pdfa, '-'], capture_output=True, text=True).stdout
-        for trecho in ['RESULTADO DO ABATE', '1.703,2', '113,54', '54,00%', '50,0%', 'R$ 320,00', 'R$ 36.334,08', 'R$ 500,00', 'R$ 36.834,08', 'R$ 7.366,82',
-                       'R$ 11,68', 'Rendimento de carcaça = peso de carcaça ÷ peso vivo pesado na fazenda.', 'POR LOTE', 'POR RAÇA']:
+        for trecho in ['RESULTADO DO ABATE', '1.703,2', '113,54', '54,00%', '50,0%', 'R$ 320,00', 'R$ 36.334,08', 'R$ 500,00', 'Descontos (R$)', '-R$ 1.234,56',
+                       'R$ 35.599,52', 'R$ 7.119,90', 'R$ 11,29', 'Rendimento de carcaça = peso de carcaça ÷ peso vivo pesado na fazenda.', 'POR LOTE', 'POR RAÇA']:
             ok(trecho in ta, 'PDF do abate tem: ' + trecho, trecho)
 
         # ---------------- dados continuam depois de fechar ----------------
@@ -304,7 +309,7 @@ try:
         ok(page.input_value('#arrobaDia') == '320', 'arroba continua salva')
         ok(page.is_visible('#painel-pesagem'), 'abre na pesagem')
         ok('Cabeças pesadas\n5' in texto(page, '#pz-resumo'), 'pesagem continua salva')
-        ok('Abate: rendimento 54,0% · R$ 36.834,08' in texto(page, '#pz-hist'), 'resultado do abate continua salvo')
+        ok('Abate: rendimento 54,0% · R$ 35.599,52' in texto(page, '#pz-hist'), 'resultado do abate continua salvo')
         page.evaluate("const e = JSON.parse(localStorage.getItem('calcProducao.v1')); e.aba = 'agio'; e.campos['ag-kg'] = '14'; localStorage.setItem('calcProducao.v1', JSON.stringify(e))")
         page.goto(URL)
         page.wait_for_load_state('networkidle')

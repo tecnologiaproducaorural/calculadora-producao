@@ -373,8 +373,10 @@
   }
 
   /* ABATE: o que o frigorífico devolve depois da pesagem de embarque. res = resumoPesagem(...); ab = { carcaca (peso de
-     carcaça TOTAL do lote), un: 'kg' | 'arr', cab (abatidas; vazio = as pesadas), arroba (R$/@ vendida), bonif (R$, total) },
-     com números ou textos digitados. Rendimento real = carcaça ÷ peso vivo pesado na fazenda (das cabeças abatidas). */
+     carcaça TOTAL do lote), un: 'kg' | 'arr', cab (abatidas; vazio = as pesadas), arroba (R$/@ vendida), bonif (R$, total),
+     desc (R$, total: descontos do romaneio, como Funrural e taxas; 15/12/2026) }, com números ou textos digitados.
+     Rendimento real = carcaça ÷ peso vivo pesado na fazenda (das cabeças abatidas).
+     Valor total = venda (@ × valor da @) + bonificação − descontos. Desconto digitado com sinal de menos conta igual. */
   function numOuTexto(v) { return typeof v === 'number' ? v : lerNumero(v); }
   function resultadoAbate(res, ab) {
     ab = ab || {};
@@ -384,15 +386,16 @@
     var cabDig = numOuTexto(ab.cab), cab = pos(cabDig) ? Math.round(cabDig) : res.cab;
     var kgVivo = cab === res.cab ? res.kgTot : res.mediaKg * cab;
     var carcKg = un === 'arr' ? carc * 15 : carc;
-    var A = numOuTexto(ab.arroba), B = numOuTexto(ab.bonif);
+    var A = numOuTexto(ab.arroba), B = numOuTexto(ab.bonif), D = numOuTexto(ab.desc);
     var o = { ok: true, avisos: [], cab: cab, un: un, kgVivo: kgVivo, carcKg: carcKg, arr: carcKg / 15, rend: carcKg / kgVivo * 100,
-      rendPesagem: res.rend, arroba: pos(A) ? A : NaN, bonif: isFinite(B) ? B : 0 };
+      rendPesagem: res.rend, arroba: pos(A) ? A : NaN, bonif: isFinite(B) ? B : 0, desc: isFinite(D) ? Math.abs(D) : 0 };
     o.arrCab = o.arr / cab; o.kgCab = carcKg / cab;
     o.bruto = isFinite(o.arroba) ? o.arr * o.arroba : NaN;
-    o.total = isFinite(o.bruto) ? o.bruto + o.bonif : NaN;
+    o.total = isFinite(o.bruto) ? o.bruto + o.bonif - o.desc : NaN;
     o.porCab = o.total / cab; o.porKgVivo = o.total / kgVivo; o.porArr = o.total / o.arr;
     if (o.rend < 40 || o.rend > 68) o.avisos.push('Rendimento de ' + nf(o.rend, 1) + '% está fora do comum. Confira se o peso de carcaça é o total do lote e se está em ' + (un === 'arr' ? '@' : 'kg') + '.');
     if (cab > res.cab) o.avisos.push('Mais cabeças abatidas (' + cab + ') do que pesadas (' + res.cab + '). Confira.');
+    if (isFinite(o.bruto) && o.desc > o.bruto) o.avisos.push('Os descontos (R$ ' + nf(o.desc, 2) + ') passam do valor da venda (R$ ' + nf(o.bruto, 2) + '). Confira.');
     return o;
   }
   /* Peso de carcaça total: em kg ou em @? Os dois diferem 15 vezes, e o rendimento fica entre 30% e 85%: só um serve. '' = nenhum. */
