@@ -2,7 +2,7 @@
   "name": "calculadora-producao",
   "version": "2.0.0",
   "private": true,
-  "description": "Calculadora Produção: pesagem de gado com PDF, ganho de peso, resultado do abate e envio ao Google Drive. Funciona sem internet.",
+  "description": "Pesagem Produção: pesagem de gado com PDF, ganho de peso, resultado do abate e envio ao Google Drive. Funciona sem internet.",
   "scripts": {
     "test": "node testes/contas.test.js && node testes/receptor.test.js",
     "montar": "node ferramentas/montar.js site"

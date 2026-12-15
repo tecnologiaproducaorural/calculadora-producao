@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Calculadora Produção",
-  "short_name": "Calc Produção",
+  "name": "Pesagem Produção",
+  "short_name": "Pesagem Produção",
   "description": "Pesagem de gado com PDF, ganho de peso, resultado do abate e envio ao Google Drive. Produção Consultoria Rural. Funciona sem internet.",
   "lang": "pt-BR",
   "start_url": "./index.html",
