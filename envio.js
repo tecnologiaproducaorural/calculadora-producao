@@ -83,7 +83,7 @@
           lotes: r.lotes.map(function (l) { return (l.chave ? g.Nome + ' ' + l.lote : 'Sem ' + g.nome) + ': ' + l.cab + ' cab., média ' + A.nf(l.mediaKg, 1) + ' kg'; }).join(' | '),
           racas: r.temRaca ? r.racas.map(function (x) { return (x.chave ? x.raca : 'Sem raça') + ': ' + x.cab + ' cab., média ' + A.nf(x.mediaKg, 1) + ' kg'; }).join(' | ') : ''
         },
-        animais: p.animais.map(function (a) { return { n: a.n, lote: a.lote, raca: a.raca || '', brinco: a.brinco, peso: a.peso, obs: a.obs }; })
+        animais: p.animais.map(function (a) { return { n: a.n, lote: a.lote, raca: a.raca || '', brinco: a.brinco, anca: a.anca || '', peso: a.peso, obs: a.obs }; })
       };
       if (ab.ok) { // resultado do abate, quando já lançado
         corpo.abate = { cab: ab.cab, carcacaKg: arred(ab.carcKg, 1), arrobas: arred(ab.arr, 2), rendimento: arred(ab.rend, 2),
