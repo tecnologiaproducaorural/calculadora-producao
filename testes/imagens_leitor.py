@@ -1,6 +1,7 @@
 """Imagens de mentira para o teste do leitor (nada de foto de cliente no repositório):
 - brinco SISBOV amarelo (código de barras 2 de 5 entrelaçado, número de 15 dígitos e o manejo grande), num quadro de câmera
   em pé (720x1280), virado vídeo .y4m para a câmera de mentira do Chrome;
+- brinco de amostra impresso em papel (cinza na folha branca, número acima das barras, número que não é SISBOV), como foto;
 - número marcado a fogo na anca (couro claro, duas linhas de três), como foto.
 Uso: python3 testes/imagens_leitor.py <pasta> <sisbov> <anca>"""
 import math
@@ -77,6 +78,22 @@ quadro = quadro.filter(ImageFilter.GaussianBlur(0.6))
 quadro.save(os.path.join(PASTA, 'brinco.png'))
 subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-loop', '1', '-i', os.path.join(PASTA, 'brinco.png'), '-t', '2', '-r', '10',
                 '-pix_fmt', 'yuv420p', os.path.join(PASTA, 'brinco.y4m')], check=True)
+
+# brinco de amostra impresso em papel (como os catálogos): brinco cinza na folha branca, número comprido ACIMA do código de
+# barras, número grande embaixo; número de amostra, que não começa com 076 nem 105 (o grande é do 9º ao 14º algarismo)
+AMOSTRA = '123456789012049'
+papel = Image.new('RGB', (1500, 1300), (238, 238, 236))
+da = ImageDraw.Draw(papel)
+cinza = (178, 178, 176)
+da.rounded_rectangle([330, 380, 1170, 1150], radius=50, fill=cinza)
+da.rounded_rectangle([600, 140, 900, 470], radius=130, fill=cinza)
+da.ellipse([690, 190, 810, 310], fill=(150, 150, 148))
+centro(da, 750, 470, 'SISBOV', fonte(NORMAL, 62, 'SISBOV', 500), (25, 25, 25))
+centro(da, 750, 560, AMOSTRA, fonte(NORMAL, 64, AMOSTRA, 780), (25, 25, 25))
+barras(da, 380, 650, 1120, 760, AMOSTRA)
+centro(da, 750, 790, AMOSTRA[8:14], fonte(NEGRITO, 300, AMOSTRA[8:14], 800), (20, 20, 20))
+papel = papel.rotate(-2, resample=Image.BICUBIC, fillcolor=(238, 238, 236)).filter(ImageFilter.GaussianBlur(1.0))
+papel.save(os.path.join(PASTA, 'amostra-papel.jpg'), quality=88)
 
 # anca: couro claro, número marcado a fogo (cicatriz escura, borda borrada), duas linhas de três
 anca = fundo(900, 640, (206, 202, 192))
