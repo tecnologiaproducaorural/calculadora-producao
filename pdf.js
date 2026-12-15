@@ -1,9 +1,9 @@
-/* PDFs da pesagem e do leilão, feitos no próprio celular (funciona sem internet) com a biblioteca jsPDF.
+/* PDF da pesagem, feito no próprio celular (funciona sem internet) com a biblioteca jsPDF.
    Logo: só a da Produção. Pesagem: mesmo conteúdo da planilha "Pesagem_Embarque" (dados, resumo geral, por lote ou por
    baia, por raça quando há mais de uma, e pesagem individual) e, no fim, "Pesado e revisado por <técnico>.".
    Com o resultado do abate lançado, entra também o quadro "RESULTADO DO ABATE" (rendimento real e valor da venda).
    Comparada com uma pesagem anterior, entra o quadro "GANHO DE PESO DESDE ..." (GMD por lote ou baia e pelo brinco).
-   Leilão: lotes arrematados ou vendidos, com total. */
+   (O PDF do leilão saiu com a tela do leilão, em 15/12/2026; está no histórico do repositório.) */
 (function () {
   'use strict';
   var A = window.App;
@@ -60,7 +60,7 @@
       var doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
       var W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 14, y = 12;
       var temValor = isFinite(r.arroba), dataTxt = A.dataBR(p.data);
-      doc.setProperties({ title: 'Pesagem de embarque - ' + (p.fazenda || '') + ' - ' + dataTxt, author: 'Produção Consultoria Rural', creator: 'Calculadora Produção ' + A.VERSAO });
+      doc.setProperties({ title: 'Pesagem de embarque - ' + (p.fazenda || '') + ' - ' + dataTxt, author: 'Produção Consultoria Rural', creator: 'Pesagem Produção ' + A.VERSAO });
 
       // cabeçalho: logo da Produção + título
       if (logo) doc.addImage(logo, 'PNG', M, y, 32, 32 * 96 / 178);
@@ -235,95 +235,12 @@
         doc.setPage(pg);
         doc.setDrawColor.apply(doc, LINHA); doc.setLineWidth(0.2); doc.line(M, H - 12, W - M, H - 12);
         doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor.apply(doc, CINZA);
-        doc.text('Produção Consultoria Rural · Calculadora Produção (versão ' + A.VERSAO + ') · ' + gerado, M, H - 8);
+        doc.text('Produção Consultoria Rural · Pesagem Produção (versão ' + A.VERSAO + ') · ' + gerado, M, H - 8);
         doc.text('Página ' + pg + ' de ' + total, W - M, H - 8, { align: 'right' });
       }
       return { blob: doc.output('blob'), nome: nomeArquivo(p), paginas: total };
     });
   }
 
-  /* PDF do leilão: lotes arrematados (ou vendidos) com lance, custo ou líquido, referência e total. Página deitada. */
-  function gerarLeilao(d) {
-    return preparar().then(function () {
-      var doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape', compress: true });
-      var W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 14, y = 12;
-      var compra = d.papel !== 'venda', dataTxt = A.dataBR(d.data), t = d.totais;
-      var titulo = compra ? 'LEILÃO - LOTES ARREMATADOS' : 'LEILÃO - LOTES VENDIDOS';
-      doc.setProperties({ title: titulo + ' - ' + dataTxt, author: 'Produção Consultoria Rural', creator: 'Calculadora Produção ' + A.VERSAO });
-      if (logo) doc.addImage(logo, 'PNG', M, y, 32, 32 * 96 / 178);
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor.apply(doc, ESCURO);
-      doc.text(titulo, W - M, y + 7, { align: 'right' });
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor.apply(doc, CINZA);
-      doc.text('Data: ' + txt(dataTxt), W - M, y + 13, { align: 'right' });
-      y += 22;
-      doc.setDrawColor.apply(doc, VERDE); doc.setLineWidth(0.6); doc.line(M, y, W - M, y);
-      y += 5;
-      // como o lance vira valor por cabeça (a tela não tem mais comissão nem juros)
-      var temParc = d.lotes.some(function (l) { return l.lanceUn === 'parc'; });
-      doc.setFontSize(9.5); doc.setTextColor.apply(doc, ESCURO);
-      var nota = 'Lance por cabeça, kg ou @: à vista.' + (temParc ? '  ·  Lance por parcela: valor por cabeça = parcela × nº de parcelas.' : '') + '  ·  @ = peso ÷ 30 (rendimento de 50%).';
-      doc.text(doc.splitTextToSize(nota, W - 2 * M), M, y);
-      y += 8;
-      // peso médio dos lotes que têm peso (ponderado pelas cabeças)
-      var pesoCab = 0, cabPeso = 0;
-      d.lotes.forEach(function (l) { if (l.peso > 0) { pesoCab += l.peso * l.qtd; cabPeso += l.qtd; } });
-      var base = {
-        theme: 'grid', margin: { left: M, right: M, top: 18, bottom: 16 },
-        styles: { font: 'helvetica', fontSize: 8.6, cellPadding: 1.5, textColor: ESCURO, lineColor: LINHA, lineWidth: 0.2 },
-        headStyles: { fillColor: VERDE, textColor: 255, fontStyle: 'bold' }
-      };
-      var dif = t.efetivo - t.ref;
-      y = tabela(doc, Object.assign({}, base, {
-        startY: y,
-        body: [
-          ['Lotes', String(t.lotes), compra ? 'Total' : 'Total (líquido)', brl(t.efetivo)],
-          ['Cabeças', nf(t.cab, 0), 'Média por cabeça', brl(t.efetivo / t.cab)],
-          // listas antigas com comissão ou juros: o total dos lances difere do total
-          Math.abs(t.nominal - t.efetivo) > 0.004 ? ['Total dos lances', brl(t.nominal), 'Média por @', t.temArr && t.arr > 0 ? brl(t.efetivo / t.arr) : '-']
-            : ['Peso médio', cabPeso > 0 ? nf(pesoCab / cabPeso, 0) + ' kg' : '-', 'Média por @', t.temArr && t.arr > 0 ? brl(t.efetivo / t.arr) : '-'],
-          ['Pelas referências', brl(t.ref), 'Diferença para as referências', (dif >= 0 ? '+' : '-') + brl(Math.abs(dif)) + ' (' + nf((t.efetivo / t.ref - 1) * 100) + '%)']
-        ],
-        columnStyles: { 0: { fillColor: CREME, fontStyle: 'bold', cellWidth: 40 }, 1: { halign: 'right' }, 2: { fillColor: CREME, fontStyle: 'bold', cellWidth: 58 }, 3: { halign: 'right' } }
-      })) + 6;
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor.apply(doc, VERDE);
-      doc.text(compra ? 'LOTES ARREMATADOS' : 'LOTES VENDIDOS', M, y + 4); y += 6;
-      var linhas = d.lotes.map(function (l) {
-        return [txt(l.lote), d.nomesCat[l.cat] || l.cat, nf(l.qtd, 0), l.peso > 0 ? nf(l.peso, 0) : '-',
-          brl(l.lance) + ' ' + (d.unidades[l.lanceUn] || '') + (l.lanceUn === 'parc' && l.n ? ' (' + l.n + 'x)' : ''),
-          brl(l.efetivoCab), l.arr > 0 ? brl(l.efetivoCab / l.arr) : '-', brl(l.refCab) + (l.refFonte && l.refFonte !== 'categoria' ? ' *' : ''),
-          (l.pct >= 0 ? '+' : '-') + nf(Math.abs(l.pct)) + '%', brl(l.totalEfetivo)];
-      });
-      y = tabela(doc, Object.assign({}, base, {
-        startY: y,
-        head: [['Lote', 'Categoria', 'Cab.', 'Peso (kg)', 'Lance', compra ? 'Valor/cab.' : 'Líquido/cab.', 'R$/@', 'Referência/cab.', 'Dif.', 'Total do lote']],
-        body: linhas,
-        foot: [['', 'Total', nf(t.cab, 0), cabPeso > 0 ? nf(pesoCab / cabPeso, 0) + ' méd.' : '', '', brl(t.efetivo / t.cab) + ' méd.', t.temArr && t.arr > 0 ? brl(t.efetivo / t.arr) : '-', brl(t.ref / t.cab) + ' méd.', (dif >= 0 ? '+' : '-') + nf(Math.abs((t.efetivo / t.ref - 1) * 100)) + '%', brl(t.efetivo)]],
-        showHead: 'everyPage', showFoot: 'lastPage',
-        alternateRowStyles: { fillColor: CREME },
-        footStyles: { fillColor: [237, 243, 221], textColor: ESCURO, fontStyle: 'bold' },
-        columnStyles: { 0: { cellWidth: 16 }, 1: { cellWidth: 22 }, 2: { cellWidth: 13 }, 3: { cellWidth: 20 }, 4: { cellWidth: 48 }, 8: { cellWidth: 17 } },
-        didParseCell: function (dd) { dd.cell.styles.halign = dd.column.index <= 1 ? 'left' : 'right'; }
-      }));
-      var semRef = d.lotes.filter(function (l) { return l.refFonte && l.refFonte !== 'categoria'; });
-      if (semRef.length) {
-        var pelaArroba = semRef.some(function (l) { return l.refFonte === 'arroba do dia'; }), peloAnimal = semRef.some(function (l) { return l.refFonte === 'valor do animal'; });
-        if (y > H - 24) { doc.addPage(); y = 18; }
-        doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor.apply(doc, CINZA);
-        doc.text('* Lote sem referência da categoria: comparado com ' + (pelaArroba && peloAnimal ? 'a arroba do dia ou com o valor do animal' : (peloAnimal ? 'o valor do animal' : 'a arroba do dia')) + '.', M, y + 5);
-      }
-      var total = doc.getNumberOfPages(), agora = new Date();
-      var gerado = 'Gerado em ' + agora.toLocaleDateString('pt-BR') + ' às ' + agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-      for (var pg = 1; pg <= total; pg++) {
-        doc.setPage(pg);
-        doc.setDrawColor.apply(doc, LINHA); doc.setLineWidth(0.2); doc.line(M, H - 11, W - M, H - 11);
-        doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor.apply(doc, CINZA);
-        doc.text('Produção Consultoria Rural · Calculadora Produção (versão ' + A.VERSAO + ') · ' + gerado + ' · Referências e limites são estimativas para apoiar a decisão.', M, H - 7);
-        doc.text('Página ' + pg + ' de ' + total, W - M, H - 7, { align: 'right' });
-      }
-      var dm = /^(\d{4})-(\d{2})-(\d{2})/.exec(d.data || '');
-      return { blob: doc.output('blob'), nome: 'Leilao_' + (dm ? dm[3] + '-' + dm[2] + '-' + dm[1] : 'sem-data') + '.pdf', paginas: total };
-    });
-  }
-
-  A.PDF = { preparar: preparar, gerar: gerar, gerarLeilao: gerarLeilao, nomeArquivo: nomeArquivo };
+  A.PDF = { preparar: preparar, gerar: gerar, nomeArquivo: nomeArquivo };
 })();
