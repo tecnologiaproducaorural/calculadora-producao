@@ -19,7 +19,7 @@
   // botões de raça para alternar com um toque: estas três e as que já foram usadas na pesagem (ordem fixa, até 8)
   var RACAS_RAPIDAS = ['Nelore', 'Angus', 'Cruzado'], MAX_BOTOES_RACA = 8;
 
-  function rascVazio(lote, raca) { return { lote: lote || '', raca: raca || '', brinco: '', peso: '', obs: '' }; }
+  function rascVazio(lote, raca) { return { lote: lote || '', raca: raca || '', brinco: '', anca: '', peso: '', obs: '' }; }
   // pesagem em branco: data de hoje, rendimento de 50% e separada por lote (a pasto)
   function nova() {
     return {
@@ -35,7 +35,7 @@
     p.separar = p.separar === 'baia' ? 'baia' : 'lote';
     CAMPOS.forEach(function (k) { if (p[k] == null) p[k] = k === 'rend' ? '50' : ''; });
     p.animais = p.animais.filter(function (a) { return a && typeof a.peso === 'number' && a.peso > 0; });
-    p.animais.forEach(function (a, i) { a.n = i + 1; a.lote = a.lote || ''; a.raca = a.raca || ''; a.brinco = a.brinco || ''; a.obs = a.obs || ''; });
+    p.animais.forEach(function (a, i) { a.n = i + 1; a.lote = a.lote || ''; a.raca = a.raca || ''; a.brinco = a.brinco || ''; a.anca = a.anca || ''; a.obs = a.obs || ''; });
     if (p.abate && typeof p.abate !== 'object') delete p.abate;
     if (p.comparar != null && typeof p.comparar !== 'string') delete p.comparar;
     return p;
@@ -71,7 +71,7 @@
   /* ---------- campos da tela ---------- */
   function aplicarCampos() {
     CAMPOS.forEach(function (k) { var el = $('pz-' + k); if (el) el.value = pz[k] || ''; });
-    ['lote', 'raca', 'brinco', 'peso', 'obs'].forEach(function (k) { $('pz-' + k).value = pz.rascunho[k] || ''; });
+    ['lote', 'raca', 'brinco', 'anca', 'peso', 'obs'].forEach(function (k) { $('pz-' + k).value = pz.rascunho[k] || ''; });
     $('d-pz-dados').open = !pz.animais.length || !pz.fazenda;
     aplicarGrupo();
   }
@@ -114,7 +114,7 @@
   /* ---------- adicionar animal ---------- */
   function adicionar() {
     var peso = Contas.lerNumero($('pz-peso').value);
-    var lote = $('pz-lote').value.trim(), raca = limpaRaca($('pz-raca').value), brinco = $('pz-brinco').value.trim(), obs = $('pz-obs').value.trim();
+    var lote = $('pz-lote').value.trim(), raca = limpaRaca($('pz-raca').value), brinco = $('pz-brinco').value.trim(), anca = $('pz-anca').value.trim(), obs = $('pz-obs').value.trim();
     if (!(peso > 0)) { msg('err', 'Digite o peso em kg.'); focoPeso(); return; }
     var alertas = [];
     if (peso < 30 || peso > 1300) alertas.push(nf(peso, 1) + ' kg está fora do comum');
@@ -122,7 +122,11 @@
       var dup = pz.animais.filter(function (a) { return a.brinco && a.brinco.toUpperCase() === brinco.toUpperCase(); })[0];
       if (dup) alertas.push('o brinco ' + esc(brinco) + ' já foi pesado (nº ' + dup.n + ')');
     }
-    var assinatura = peso + '|' + brinco.toUpperCase();
+    if (anca) {
+      var dupA = pz.animais.filter(function (a) { return a.anca && a.anca.toUpperCase() === anca.toUpperCase(); })[0];
+      if (dupA) alertas.push('a anca ' + esc(anca) + ' já foi pesada (nº ' + dupA.n + ')');
+    }
+    var assinatura = peso + '|' + brinco.toUpperCase() + '|' + anca.toUpperCase();
     if (alertas.length && pendente !== assinatura) {
       pendente = assinatura;
       msg('err', 'Confira: ' + alertas.join(' e ') + '. Toque em <b>Adicionar</b> de novo para confirmar.');
@@ -131,11 +135,11 @@
     pendente = null;
     marcarAlterada();
     if (!pz.horaIni) pz.horaIni = A.hora();
-    var cmp = brinco ? comparada() : null, ga = cmp ? Contas.ganhoAnimal(cmp, pz.data, brinco, peso) : null;
-    var an = { n: pz.animais.length + 1, lote: lote, raca: raca, brinco: brinco, peso: peso, obs: obs, t: Date.now() };
+    var cmp = brinco || anca ? comparada() : null, ga = cmp ? Contas.ganhoAnimal(cmp, pz.data, brinco, peso, anca) : null;
+    var an = { n: pz.animais.length + 1, lote: lote, raca: raca, brinco: brinco, anca: anca, peso: peso, obs: obs, t: Date.now() };
     pz.animais.push(an);
     pz.rascunho = rascVazio(lote, raca); // lote (ou baia) e raça continuam para o próximo animal
-    $('pz-peso').value = ''; $('pz-brinco').value = ''; $('pz-obs').value = ''; $('pz-raca').value = raca;
+    $('pz-peso').value = ''; $('pz-brinco').value = ''; $('pz-anca').value = ''; $('pz-obs').value = ''; $('pz-raca').value = raca;
     salvarPz();
     ultimoAdd = an.t;
     render();
@@ -151,8 +155,8 @@
     if (!ult || ult.t !== ultimoAdd) { msg('err', 'Só dá para desfazer o último animal adicionado. Para outro, toque nele na lista.'); return; }
     pz.animais.pop(); ultimoAdd = null;
     marcarAlterada();
-    $('pz-lote').value = ult.lote; $('pz-raca').value = ult.raca || ''; $('pz-brinco').value = ult.brinco; $('pz-peso').value = nf(ult.peso, ult.peso % 1 ? 1 : 0).replace(/\./g, ''); $('pz-obs').value = ult.obs;
-    pz.rascunho = { lote: ult.lote, raca: ult.raca || '', brinco: ult.brinco, peso: $('pz-peso').value, obs: ult.obs };
+    $('pz-lote').value = ult.lote; $('pz-raca').value = ult.raca || ''; $('pz-brinco').value = ult.brinco; $('pz-anca').value = ult.anca || ''; $('pz-peso').value = nf(ult.peso, ult.peso % 1 ? 1 : 0).replace(/\./g, ''); $('pz-obs').value = ult.obs;
+    pz.rascunho = { lote: ult.lote, raca: ult.raca || '', brinco: ult.brinco, anca: ult.anca || '', peso: $('pz-peso').value, obs: ult.obs };
     salvarPz(); render();
     msg('', '<span class="ok">Nº ' + ult.n + ' desfeito. Os dados voltaram para os campos para você corrigir.</span>');
     focoPeso();
@@ -278,20 +282,22 @@
       h += '</tbody></table></div><p class="nota">Médias em kg; GMD em kg por dia.</p>';
     }
     if (pr.n) {
-      h += '<h3 class="sub">Animal por animal (mesmo brinco)</h3><div class="linhas">';
+      h += '<h3 class="sub">Animal por animal (mesmo brinco' + (pr.porAnca ? ' ou anca' : '') + ')</h3><div class="linhas">';
       h += A.lin('Animais comparados', String(pr.n));
       h += A.lin('GMD médio', sinalKg(pr.gmd, 3) + ' kg/dia', 'forte');
-      if (pr.n > 1) h += A.lin('Maior · menor', sinalKg(pr.max.gmd, 3) + ' · ' + sinalKg(pr.min.gmd, 3) + '<small>brinco ' + esc(pr.max.brinco) + ' · brinco ' + esc(pr.min.brinco) + '</small>');
+      if (pr.n > 1) h += A.lin('Maior · menor', sinalKg(pr.max.gmd, 3) + ' · ' + sinalKg(pr.min.gmd, 3) + '<small>' + ident(pr.max) + ' · ' + ident(pr.min) + '</small>');
       h += A.lin('Perderam peso', pr.perderam.length ? pr.perderam.length + (pr.perderam.length === 1 ? ' animal' : ' animais') : 'nenhum', pr.perderam.length ? 'neg' : '');
       h += '</div>';
       if (pr.perderam.length) {
-        h += '<p class="nota perdeu">' + pr.perderam.slice(0, 12).map(function (q) { return 'Brinco ' + esc(q.brinco) + ': ' + sinalKg(q.ganho, 1) + ' kg'; }).join(' · ') +
+        h += '<p class="nota perdeu">' + pr.perderam.slice(0, 12).map(function (q) { var t = ident(q); return t.charAt(0).toUpperCase() + t.slice(1) + ': ' + sinalKg(q.ganho, 1) + ' kg'; }).join(' · ') +
           (pr.perderam.length > 12 ? ' e mais ' + (pr.perderam.length - 12) : '') + '</p>';
       }
-    } else h += '<p class="nota">Para o ganho de cada animal, digite o brinco nas duas pesagens.</p>';
+    } else h += '<p class="nota">Para o ganho de cada animal, digite o brinco (ou a anca) nas duas pesagens.</p>';
     if (pr.repetidos) h += '<p class="nota">' + pr.repetidos + (pr.repetidos === 1 ? ' brinco repetido ficou' : ' brincos repetidos ficaram') + ' de fora da conta animal por animal.</p>';
+    if (pr.repetidasAnca) h += '<p class="nota">' + pr.repetidasAnca + (pr.repetidasAnca === 1 ? ' anca repetida ficou' : ' ancas repetidas ficaram') + ' de fora da conta pela anca.</p>';
     return h;
   }
+  function ident(q) { return q.porAnca ? 'anca ' + esc(q.anca) : 'brinco ' + esc(q.brinco); }
   function trocarComparacao(v) {
     pz.comparar = v || 'nenhuma'; salvarPz();
     var h = acharHist(pz.id);
@@ -299,18 +305,18 @@
     renderGmd();
     if (pz.finalizada) A.toast('Comparação trocada. Para o PDF levar a nova, toque em "PDF" na pesagem finalizada.');
   }
-  /* Lista: os últimos 30 (rápido mesmo com 1.000 animais); a busca procura nº, brinco, raça, lote (ou baia) ou observação em todos. */
+  /* Lista: os últimos 30 (rápido mesmo com 1.000 animais); a busca procura nº, brinco, anca, raça, lote (ou baia) ou observação em todos. */
   function renderLista() {
     var q = ($('pz-busca').value || '').trim().toUpperCase(), qr = Contas.chaveRaca(q), todos = pz.animais, mostra, L = '', g = grupo();
     $('pz-busca').parentNode.hidden = todos.length < 10 && !q;
     if (q) {
       mostra = todos.filter(function (a) {
-        return String(a.n) === q || (a.brinco && a.brinco.toUpperCase().indexOf(q) >= 0) || (a.obs && a.obs.toUpperCase().indexOf(q) >= 0) ||
+        return String(a.n) === q || (a.brinco && a.brinco.toUpperCase().indexOf(q) >= 0) || (a.anca && a.anca.toUpperCase().indexOf(q) >= 0) || (a.obs && a.obs.toUpperCase().indexOf(q) >= 0) ||
           (a.raca && Contas.chaveRaca(a.raca).indexOf(qr) >= 0) || Contas.chaveLote(a.lote) === q;
       });
     } else mostra = mostrarTodos ? todos : todos.slice(-NA_LISTA);
     for (var i = mostra.length - 1; i >= 0; i--) {
-      var a = mostra[i], det = [a.lote ? g.nome + ' ' + esc(a.lote) : 'sem ' + g.nome, a.raca ? esc(a.raca) : '', a.brinco ? 'brinco ' + esc(a.brinco) : '', a.obs ? esc(a.obs) : ''].filter(Boolean).join(' · ');
+      var a = mostra[i], det = [a.lote ? g.nome + ' ' + esc(a.lote) : 'sem ' + g.nome, a.raca ? esc(a.raca) : '', a.brinco ? 'brinco ' + esc(a.brinco) : '', a.anca ? 'anca ' + esc(a.anca) : '', a.obs ? esc(a.obs) : ''].filter(Boolean).join(' · ');
       L += '<button type="button" class="animal" data-n="' + a.n + '"><span class="n">' + a.n + '</span><span class="d">' + det + '</span><span class="p">' + nf(a.peso, 1) + ' kg<small>' + nf(arrDe(a.peso)) + ' @</small></span></button>';
       if (editando === a.n) L += editor(a);
     }
@@ -325,6 +331,7 @@
       '<div class="f"><label for="ed-lote">' + grupo().Nome + '</label><div class="campo"><input id="ed-lote" data-pzr="ed" value="' + esc(a.lote) + '" autocomplete="off"></div></div>' +
       '<div class="f"><label for="ed-raca">Raça</label><div class="campo"><input id="ed-raca" data-pzr="ed" list="pz-racas" value="' + esc(a.raca) + '" autocomplete="off" autocapitalize="words"></div></div>' +
       '<div class="f"><label for="ed-brinco">Brinco / ID</label><div class="campo"><input id="ed-brinco" data-pzr="ed" value="' + esc(a.brinco) + '" autocomplete="off"></div></div>' +
+      '<div class="f"><label for="ed-anca">Anca</label><div class="campo"><input id="ed-anca" data-pzr="ed" value="' + esc(a.anca || '') + '" autocomplete="off"></div></div>' +
       '<div class="f"><label for="ed-peso">Peso (kg)</label><div class="campo"><input id="ed-peso" data-pzr="ed" inputmode="decimal" value="' + esc(String(a.peso).replace('.', ',')) + '" autocomplete="off"></div></div>' +
       '</div><div class="f"><label for="ed-obs">Observação</label><div class="campo"><input id="ed-obs" data-pzr="ed" value="' + esc(a.obs) + '" autocomplete="off"></div></div>' +
       '<div class="acoes"><button type="button" class="btn peq" id="ed-salvar">Salvar</button><button type="button" class="btn sec peq" id="ed-apagar">Apagar nº ' + a.n + '</button><button type="button" class="btn sec peq" id="ed-cancelar">Cancelar</button></div></div>';
@@ -334,7 +341,7 @@
     var peso = Contas.lerNumero($('ed-peso').value);
     if (!(peso > 0)) { A.toast('Peso inválido.'); return; }
     marcarAlterada();
-    a.lote = $('ed-lote').value.trim(); a.raca = limpaRaca($('ed-raca').value); a.brinco = $('ed-brinco').value.trim(); a.peso = peso; a.obs = $('ed-obs').value.trim();
+    a.lote = $('ed-lote').value.trim(); a.raca = limpaRaca($('ed-raca').value); a.brinco = $('ed-brinco').value.trim(); a.anca = $('ed-anca').value.trim(); a.peso = peso; a.obs = $('ed-obs').value.trim();
     editando = null; salvarPz(); render(); A.toast('Nº ' + a.n + ' corrigido.');
   }
   function apagarAnimal() {
@@ -553,9 +560,11 @@
   A.ouvir('iniciar', function () {
     aplicarCampos();
     $('pz-peso').setAttribute('data-enter-proprio', '');
-    // Enter no brinco vai direto para o peso (a observação, ao lado, é rara)
-    $('pz-brinco').setAttribute('data-enter-proprio', '');
-    $('pz-brinco').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); focoPeso(); } });
+    // Enter no brinco ou na anca vai direto para o peso (a observação é rara)
+    ['pz-brinco', 'pz-anca'].forEach(function (id) {
+      $(id).setAttribute('data-enter-proprio', '');
+      $(id).addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); focoPeso(); } });
+    });
     document.addEventListener('input', function (ev) {
       var t = ev.target;
       if (t.hasAttribute && t.hasAttribute('data-pz')) {
@@ -638,7 +647,17 @@
     renderHist();
     if (pz.finalizada) { $('pz-pdf').hidden = true; }
   });
-  A.Pesagem = { resumo: resumo, acharHist: acharHist, historico: function () { return hist; }, renderHist: renderHist, comparacao: comparacao };
+  /* Número lido pela câmera (brinco ou anca) ou pelo bastão (brinco): vai para o campo, fica no rascunho e o cursor volta
+     ao peso. Se o número já foi pesado nesta pesagem, avisa logo (a confirmação continua no "Adicionar"). */
+  function usarNumero(campo, valor, origem) {
+    var k = campo === 'anca' ? 'anca' : 'brinco', v = String(valor || '').trim();
+    $('pz-' + k).value = v; pz.rascunho[k] = v; pendente = null; salvarPz();
+    var nome = k === 'anca' ? 'Anca ' : 'Brinco ', jaFoi = v ? pz.animais.filter(function (a) { return (a[k] || '').toUpperCase() === v.toUpperCase(); })[0] : null;
+    if (jaFoi) msg('err', nome + esc(v) + ' já foi pesado (nº ' + jaFoi.n + '). Confira antes de adicionar.');
+    else msg('ok', nome + esc(v) + (origem === 'bastao' ? ' lido pelo bastão.' : ' lido pela câmera.'));
+    focoPeso();
+  }
+  A.Pesagem = { resumo: resumo, acharHist: acharHist, historico: function () { return hist; }, renderHist: renderHist, comparacao: comparacao, usarNumero: usarNumero };
   A.ouvir('historico-mudou', function () { if ($('d-pz-gmd')) renderGmd(); });
   A.ouvir('envio-mudou', renderHist);
   A.ouvir('arroba', render);
