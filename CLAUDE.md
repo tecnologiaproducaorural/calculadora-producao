@@ -123,6 +123,12 @@ Se algo falhar, corrigir antes de publicar. Conta nova: teste novo em `testes/co
     vezes, barras + texto iguais, texto que bate com o manejo 2 vezes ou o mesmo texto 3 vezes; antes disso mostra
     "Conferindo". Viu barras ou uma linha comprida mas não o número inteiro: pede para chegar perto (nunca põe só o
     manejo). Brinco comum (sem SISBOV): o número grande, confirmado com 3 leituras iguais.
+    Número que não começa com 076 nem 105 (brinco de amostra impresso, outro padrão): a linha comprida (12 a 16
+    algarismos) vale como número do brinco; confere quando contém o número grande (amostra 123456789012049 com o grande
+    901204) e a tela avisa "Não começa com 076 nem 105: confira". Pedido do Gustavo em 15/12/2026, testando amostras
+    no papel: antes só valia 076/105 e não lia nada. Cada linha é lida em cinza (Otsu); se sair fraca, de novo só com os
+    pedaços da própria linha (`mascaraLinha`): brinco cinza na folha branca confundia o Otsu e o número grande saía em
+    branco. Barras grossas do código de barras lado a lado não viram linha de texto (mediana largura ÷ altura < 0,3).
   - Anca (marca a fogo): o tom da marca é comparado com a vizinhança (luz desigual e pelo não atrapalham); duas linhas de
     três algarismos viram um número de seis (o manejo SISBOV marcado três a três); número com o algarismo do ano embaixo:
     fica o grande. Confirma com 3 leituras iguais, algarismo por algarismo pela maioria. A marca a fogo erra mais

@@ -152,8 +152,20 @@
       }
       l.ang = ang; l.cx = (l.x0 + l.x1) / 2; l.cy = (l.y0 + l.y1) / 2;
     });
-    return linhas.filter(function (l) { return l.n >= (opt.nMin || 1); }).sort(function (a, b) { return a.y0 - b.y0; });
+    // barras grossas do código passam no filtro uma a uma; juntas, são finas demais para algarismos (mediana de largura ÷ altura)
+    function fina(l) { var r = l.comps.map(function (c) { return c.w / c.h; }).sort(function (a, b) { return a - b; }); return r[r.length >> 1] < 0.3; }
+    return linhas.filter(function (l) { return l.n >= (opt.nMin || 1) && !(l.n >= 5 && fina(l)); }).sort(function (a, b) { return a.y0 - b.y0; });
   }
+  // só os pedaços de uma linha (e os pedacinhos dentro dela), sem barras nem texto vizinho; 0 = tinta, 255 = fundo
+  function mascaraLinha(cs, w, h, l) {
+    var m = l.alt * 0.15, ok = new Uint8Array(cs.lista.length + 1), g = new Uint8Array(w * h);
+    cs.lista.forEach(function (c) {
+      if (c.cx >= l.x0 - m && c.cx <= l.x1 + m && c.cy >= l.y0 - m && c.cy <= l.y1 + m && c.h <= l.alt * 1.5) ok[c.id] = 1;
+    });
+    for (var i = 0; i < g.length; i++) g[i] = cs.rot[i] && ok[cs.rot[i]] ? 0 : 255;
+    return { g: g, w: w, h: h };
+  }
+  function escuros(g) { var b = new Uint8Array(g.length); for (var i = 0; i < g.length; i++) b[i] = g[i] < 128 ? 1 : 0; return b; }
   // até max linhas: a mais alta (o número grande) e as com mais algarismos (o número completo)
   function escolherLinhas(ls, max) {
     if (ls.length <= max) return ls;
@@ -255,21 +267,29 @@
   }
 
   /* ---------- uma leitura (um quadro da câmera) ---------- */
-  // linhas: [{ texto (só algarismos), conf, alt, y, n }]; barras: [{ digitos }]; temBarras: viu barras de código de barras
+  // linhas: [{ texto (só algarismos), conf, alt, y, n }]; barras: [{ digitos }]; temBarras: viu barras de código de barras.
+  // Número completo: o SISBOV oficial (076 ou 105), pelas barras ou pelo texto; sem ele, a linha comprida (12 a 16 algarismos:
+  // brinco de amostra ou de outro padrão), que confere quando contém o número grande. valido = SISBOV oficial.
   function leituraBrinco(linhas, barras, temBarras) {
-    var r = { sisbov: null, fonte: null, confere: false, manejo: null, curto: null, temBarras: !!temBarras, longa: false };
+    var r = { numero: null, valido: false, fonte: null, confere: false, manejo: null, grande: null, curto: null, temBarras: !!temBarras, longa: false };
     var ls = (linhas || []).filter(function (l) { return l && l.texto; });
     var grande = ls.slice().sort(function (a, b) { return b.alt - a.alt; })[0] || null;
-    if (grande && /^\d{6}$/.test(grande.texto)) r.manejo = grande.texto;
+    if (grande && /^\d{3,8}$/.test(grande.texto)) r.grande = grande.texto;
+    if (r.grande && r.grande.length === 6) r.manejo = r.grande;
     var bar = null, txt = null;
     (barras || []).some(function (b) { bar = sisbovEm(b.digitos); return !!bar; });
     ls.some(function (l) { txt = sisbovEm(l.texto); return !!txt; });
+    var longas = ls.filter(function (l) { return l !== grande && l.texto.length >= 12 && l.texto.length <= 16; })
+      .sort(function (a, b) { return b.texto.length - a.texto.length || b.conf - a.conf; });
     r.longa = ls.some(function (l) { return l.texto.length >= 10; });
-    if (bar) { r.sisbov = bar; r.fonte = 'barras'; } else if (txt) { r.sisbov = txt; r.fonte = 'texto'; }
-    if (r.sisbov && r.manejo) r.confere = manejoSisbov(r.sisbov) === r.manejo;
+    if (bar) { r.numero = bar; r.fonte = 'barras'; r.valido = true; }
+    else if (txt) { r.numero = txt; r.fonte = 'texto'; r.valido = true; }
+    else if (longas.length) { r.numero = longas[0].texto; r.fonte = 'texto'; }
+    if (r.numero && r.valido && r.manejo) r.confere = manejoSisbov(r.numero) === r.manejo;
+    else if (r.numero && !r.valido && r.grande && r.grande.length >= 4) r.confere = r.numero.indexOf(r.grande) >= 0;
     if (bar && txt && bar === txt) r.confere = true;
     // brinco comum: o número grande (se não parece SISBOV)
-    if (!r.sisbov && !r.temBarras && !r.longa && grande && grande.texto.length <= 10) r.curto = grande.texto;
+    if (!r.numero && !r.temBarras && !r.longa && grande && grande.texto.length <= 10) r.curto = grande.texto;
     return r;
   }
   function leituraAnca(linhas) {
@@ -300,17 +320,24 @@
     }
     return out;
   }
-  // brinco: SISBOV quando aparece; confirmado com 2 leituras pelas barras, barras + texto iguais, texto que confere com o
-  // manejo em 2 leituras ou o mesmo texto 3 vezes. Brinco comum: o mesmo número 3 vezes (e na maioria das leituras).
+  // brinco: o número completo quando aparece; confirmado com 2 leituras pelas barras, barras + texto iguais, texto que confere
+  // com o número grande em 2 leituras ou o mesmo texto 3 vezes. Brinco comum: o mesmo número 3 vezes (e na maioria).
   function resultadoBrinco(lista) {
-    var sis = lista.filter(function (r) { return r && r.sisbov; });
-    if (sis.length) {
-      var v = votarDigitos(sis.map(function (r) { return { texto: r.sisbov, peso: r.fonte === 'barras' ? 3 : (r.confere ? 2 : 1) }; }));
-      if (!sisbovValido(v)) v = maisFrequente(sis.map(function (r) { return r.sisbov; }));
-      var iguais = sis.filter(function (r) { return r.sisbov === v; }), barras = iguais.filter(function (r) { return r.fonte === 'barras'; }).length;
-      var confere = iguais.some(function (r) { return r.confere; });
+    var ns = lista.filter(function (r) { return r && r.numero; });
+    if (ns.length) {
+      var porTam = {};
+      ns.forEach(function (r) { porTam[r.numero.length] = (porTam[r.numero.length] || 0) + (r.valido ? 2 : 1); });
+      var L = +Object.keys(porTam).sort(function (a, b) { return porTam[b] - porTam[a]; })[0];
+      var mesmos = ns.filter(function (r) { return r.numero.length === L; });
+      var v = votarDigitos(mesmos.map(function (r) { return { texto: r.numero, peso: r.fonte === 'barras' ? 3 : (r.confere ? 2 : 1) }; }));
+      var oficiais = mesmos.filter(function (r) { return r.valido; });
+      // a votação não pode estragar um SISBOV lido inteiro
+      if (!sisbovValido(v) && oficiais.length) v = maisFrequente(oficiais.map(function (r) { return r.numero; }));
+      var valido = sisbovValido(v), iguais = ns.filter(function (r) { return r.numero === v; });
+      var barras = iguais.filter(function (r) { return r.fonte === 'barras'; }).length, confere = iguais.some(function (r) { return r.confere; });
       var certo = barras >= 2 || (barras >= 1 && iguais.length - barras >= 1) || (confere && iguais.length >= 2) || iguais.length >= 3;
-      return { texto: v, sisbov: true, manejo: manejoSisbov(v), estado: certo ? 'certo' : 'conferindo', vezes: iguais.length };
+      var grande = maisFrequente(iguais.filter(function (r) { return r.confere && r.grande; }).map(function (r) { return r.grande; }));
+      return { texto: v, sisbov: valido, manejo: valido ? manejoSisbov(v) : grande, estado: certo ? 'certo' : 'conferindo', vezes: iguais.length };
     }
     var ehSisbov = lista.some(function (r) { return r && (r.temBarras || r.longa); });
     if (ehSisbov) {
@@ -380,7 +407,7 @@
   var Leitor = {
     UFS: UFS, sisbovValido: sisbovValido, manejoSisbov: manejoSisbov, sisbovEm: sisbovEm, normalizarCodigo: normalizarCodigo,
     cinzaRGBA: cinzaRGBA, borrar: borrar, otsu: otsu, componentes: componentes, binarizarBrinco: binarizarBrinco, binarizarAnca: binarizarAnca,
-    linhasDeTexto: linhasDeTexto, escolherLinhas: escolherLinhas, recortarGirado: recortarGirado, binarizarOtsu: binarizarOtsu, paraRGBA: paraRGBA,
+    linhasDeTexto: linhasDeTexto, escolherLinhas: escolherLinhas, mascaraLinha: mascaraLinha, escuros: escuros, recortarGirado: recortarGirado, binarizarOtsu: binarizarOtsu, paraRGBA: paraRGBA,
     faixas: faixas, decodificarFaixas: decodificarFaixas, lerBarras: lerBarras, ITF: ITF,
     leituraBrinco: leituraBrinco, leituraAnca: leituraAnca, votarDigitos: votarDigitos, resultadoBrinco: resultadoBrinco, resultadoAnca: resultadoAnca,
     Votacao: Votacao, Rajada: Rajada, BASTAO: BASTAO, caixaNoVideo: caixaNoVideo
@@ -506,12 +533,19 @@
       var barras = [];
       for (i = 0; i < ANGULOS.length && !barras.some(function (b) { return sisbovEm(b.digitos); }); i++) barras = barras.concat(lerBarras(gF, ANGULOS[i]));
       var g = recortarGirado(gF, W / 2, H / 2, W, H, 0, 640 / H), bin = binarizarBrinco(g, claro), cs = componentes(bin, g.w, g.h);
-      var temBarras = cs.lista.filter(function (c) { return c.h > g.h * 0.06 && c.h / c.w > 5; }).length >= 12;
+      var temBarras = cs.lista.filter(function (c) { return c.h > g.h * 0.035 && c.h / c.w > 5; }).length >= 10;
       var ls = escolherLinhas(linhasDeTexto(cs.lista, { nMin: 2 }), 4);
       for (i = 0; i < ls.length; i++) {
         l = ls[i];
-        rec = recortarGirado(g, l.cx, l.cy, (l.x1 - l.x0) + l.alt * 1.2, (l.y1 - l.y0) + l.alt * 0.7, l.ang, 44 / l.alt);
+        var lw = (l.x1 - l.x0) + l.alt * 1.2, lh = (l.y1 - l.y0) + l.alt * 0.7;
+        rec = recortarGirado(g, l.cx, l.cy, lw, lh, l.ang, 44 / l.alt);
         var t = await lerLinha(binarizarOtsu(rec, claro), rec.w, rec.h);
+        // leitura fraca (brinco cinza no papel branco, barras encostando): de novo, só com os pedaços da própria linha
+        if (t.texto.length < Math.max(1, l.n * 0.6) || t.conf < 55) {
+          var mk = recortarGirado(mascaraLinha(cs, g.w, g.h, l), l.cx, l.cy, lw, lh, l.ang, 44 / l.alt);
+          var t2 = await lerLinha(escuros(mk.g), mk.w, mk.h);
+          if (t2.texto.length * (t2.conf + 1) > t.texto.length * (t.conf + 1)) t = t2;
+        }
         saida.push({ texto: t.texto, conf: t.conf, alt: l.alt, y: l.y0, n: l.n });
       }
       return leituraBrinco(saida, barras, temBarras);
@@ -571,7 +605,8 @@
     if (tela.editado) estado('Número corrigido à mão. Toque em Usar.', '');
     else if (res.estado === 'falta') estado('Brinco SISBOV' + (res.manejo ? ' (manejo ' + res.manejo + ')' : '') + ': chegue mais perto para ler o número completo.', 'conf');
     else if (!res.texto) estado(tela.lidos ? 'Procurando o número… aponte para ele.' : 'Lendo…', '');
-    else if (certo) estado('Leitura confirmada' + (res.sisbov ? ' · SISBOV, manejo ' + res.manejo : '') + '.', 'ok');
+    else if (certo) estado('Leitura confirmada' + (res.sisbov ? ' · SISBOV, manejo ' + res.manejo : (res.manejo ? ' · bate com o ' + res.manejo : '')) +
+      (res.sisbov === false && res.texto.length >= 12 ? '. Não começa com 076 nem 105: confira.' : '.'), 'ok');
     else estado('Conferindo: segure parado mais um pouco' + (res.sisbov ? ' · SISBOV' : '') + '.', 'conf');
     atualizarUsar();
   }

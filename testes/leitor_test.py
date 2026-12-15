@@ -1,7 +1,7 @@
 """Teste do leitor do brinco e da anca num navegador do tamanho de um celular (Playwright + Chrome, câmera de mentira).
 Uso: node ferramentas/montar.js site && python3 testes/leitor_test.py site testes/saida
 Confere: leitor baixado e guardado no celular (conferido pelo SHA-256), câmera lendo um brinco SISBOV (vídeo de mentira)
-até confirmar, número completo no Brinco / ID; foto da anca (duas linhas de três); bastão como teclado (leitura rápida
+até confirmar, número completo no Brinco / ID; foto de brinco de amostra no papel; foto da anca (duas linhas de três); bastão como teclado (leitura rápida
 com o cursor no peso) e teclado do app; leitura sem internet; animal com brinco e anca na lista e no PDF; sem erros no
 console. As imagens são geradas na hora (testes/imagens_leitor.py): nada de foto de cliente."""
 import os
@@ -119,6 +119,16 @@ try:
         ok(page.locator('.leitor').count() == 0 and page.input_value('#pz-brinco') == SISBOV, 'Fechar não muda o brinco')
 
         print('etapa:', time.strftime('%H:%M:%S'), 'foto da anca')
+        # ---------- foto de um brinco de amostra no papel (número que não é SISBOV, acima do código de barras) ----------
+        page.click('[data-ler="brinco"]')
+        page.wait_for_selector('.leitor .l-foto', state='attached')
+        page.set_input_files('.leitor .l-foto', os.path.join(IMG, 'amostra-papel.jpg'))
+        ok(esperar(lambda: page.input_value('.leitor .l-num') == '123456789012049', 40), 'amostra no papel: lê o número comprido (não é SISBOV oficial)',
+           page.input_value('.leitor .l-num') + ' | ' + texto(page, '.leitor .l-est'))
+        page.screenshot(path=os.path.join(SAIDA, 'leitor-amostra.png'))
+        page.click('.leitor .l-x')
+        ok(page.input_value('#pz-brinco') == SISBOV, 'fechar a amostra não mexe no brinco')
+
         # ---------- foto da anca (duas linhas de três) ----------
         page.click('[data-ler="anca"]')
         page.wait_for_selector('.leitor .l-foto', state='attached')
