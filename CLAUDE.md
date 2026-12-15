@@ -73,11 +73,17 @@ Se algo falhar, corrigir antes de publicar. Conta nova: teste novo em `testes/co
   09/12/2026, depois de pesar 300 cabeças de cruzado e angus digitando a raça. O resumo da tela também mostra "Por raça".
 - Resultado do abate (`Contas.resultadoAbate`, pedido do Gustavo, 09/12/2026): lançado na pesagem finalizada, em "Pesagens
   finalizadas" > "Lançar resultado do abate". Campos (ficam em `p.abate`, como digitados): peso de carcaça TOTAL do lote
-  (kg ou @, reconhecido pelo valor com `Contas.unidadeCarcaca`), valor da @ vendida, bonificação em R$ (total do lote),
+  (kg ou @, reconhecido pelo valor com `Contas.unidadeCarcaca`), valor da venda, bonificação em R$ (total do lote),
   descontos em R$ (total do lote: o que o frigorífico desconta no romaneio, como Funrural e taxas; `p.abate.desc`, pedido do
   Gustavo em 15/12/2026; com sinal de menos conta igual) e cabeças abatidas (vazio = as pesadas). Rendimento = carcaça ÷
-  peso vivo pesado na fazenda (média × abatidas, quando são menos). Valor total = @ de carcaça × valor da @ + bonificação −
-  descontos (por cabeça e por kg vivo também já sem os descontos). Bonificação negativa, de antes do campo de descontos,
+  peso vivo pesado na fazenda (média × abatidas, quando são menos). Valor total = venda + bonificação − descontos (por
+  cabeça e por kg vivo também já sem os descontos).
+  Valor da venda (Gustavo, 15/12/2026: "uma nota estava dando diferente alguns centavos"): como está na nota, por @, por
+  kg de carcaça (o valor unitário, com quantas casas a nota tiver) ou o total da nota (`p.abate.valorUn`: 'arr' | 'kg' |
+  'total'; o valor fica em `p.abate.arroba`, nome mantido para não perder dados; sem valorUn = por @). Reconhecido pelo
+  valor (`Contas.unidadeValorAbate`: abaixo de R$ 100 kg, até R$ 999 @, de R$ 1.000 para cima total), ou tocado à mão
+  (`valorUnManual`). Venda = @ × valor, kg de carcaça × valor ou o próprio total; a @ e o kg de carcaça saem calculados
+  ("Valor da @ (calculado)" no PDF). O envio ao Drive manda a @ com 2 casas (coluna "Arroba vendida"). Bonificação negativa, de antes do campo de descontos,
   continua valendo. "Atualizar PDF e enviar" refaz o PDF (quadro "RESULTADO DO ABATE") e reenvia a mesma pesagem ao
   Drive, sem mexer na hora de fim; fechar sem enviar deixa o aviso "falta atualizar o PDF".
   No Drive, a aba Pesagens ganhou a coluna "Descontos do abate (R$)" no fim; o "Valor do abate (R$)" já vem sem os
