@@ -1,10 +1,10 @@
-# Calculadora Produção
+# Pesagem Produção
 
 Aplicativo da **Produção Consultoria Rural** para o celular. Funciona sem internet.
 
 **Endereço:** https://tecnologiaproducaorural.github.io/calculadora-producao/
 
-O aplicativo é só de **pesagem** (desde 15/12/2026; as telas de ágio, leilão e pasto saíram):
+O aplicativo é só de **pesagem** desde 15/12/2026 (antes se chamava Calculadora Produção e tinha também ágio, leilão e pasto):
 
 - **Pesagem:** lote (a pasto) ou baia (confinamento), raça, brinco, peso e observação; conta os animais e faz as médias por lote ou baia (e por raça, quando há mais de uma); com a arroba do dia (opcional, no alto), mostra o valor do gado. Ao finalizar, gera o PDF (mesmas contas da planilha de embarque). Aguenta 1.000 animais, com busca para corrigir qualquer peso. Raça com um toque nos botões.
 - **Ganho de peso:** comparada com uma pesagem anterior (o app sugere a última da mesma fazenda), mostra o GMD do lote ou baia e de cada animal pelo brinco, inclusive na hora de pesar, e vai no PDF.

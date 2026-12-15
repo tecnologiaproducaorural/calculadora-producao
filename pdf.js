@@ -60,7 +60,7 @@
       var doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
       var W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 14, y = 12;
       var temValor = isFinite(r.arroba), dataTxt = A.dataBR(p.data);
-      doc.setProperties({ title: 'Pesagem de embarque - ' + (p.fazenda || '') + ' - ' + dataTxt, author: 'Produção Consultoria Rural', creator: 'Calculadora Produção ' + A.VERSAO });
+      doc.setProperties({ title: 'Pesagem de embarque - ' + (p.fazenda || '') + ' - ' + dataTxt, author: 'Produção Consultoria Rural', creator: 'Pesagem Produção ' + A.VERSAO });
 
       // cabeçalho: logo da Produção + título
       if (logo) doc.addImage(logo, 'PNG', M, y, 32, 32 * 96 / 178);
@@ -235,7 +235,7 @@
         doc.setPage(pg);
         doc.setDrawColor.apply(doc, LINHA); doc.setLineWidth(0.2); doc.line(M, H - 12, W - M, H - 12);
         doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor.apply(doc, CINZA);
-        doc.text('Produção Consultoria Rural · Calculadora Produção (versão ' + A.VERSAO + ') · ' + gerado, M, H - 8);
+        doc.text('Produção Consultoria Rural · Pesagem Produção (versão ' + A.VERSAO + ') · ' + gerado, M, H - 8);
         doc.text('Página ' + pg + ' de ' + total, W - M, H - 8, { align: 'right' });
       }
       return { blob: doc.output('blob'), nome: nomeArquivo(p), paginas: total };

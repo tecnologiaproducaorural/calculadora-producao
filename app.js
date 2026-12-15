@@ -89,7 +89,7 @@
     else velho();
   }
   function compartilharTexto(texto) {
-    if (navigator.share) { navigator.share({ title: 'Calculadora Produção', text: texto }).catch(function (e) { if (e && e.name !== 'AbortError') copiar(texto); }); return; }
+    if (navigator.share) { navigator.share({ title: 'Pesagem Produção', text: texto }).catch(function (e) { if (e && e.name !== 'AbortError') copiar(texto); }); return; }
     copiar(texto);
   }
 
