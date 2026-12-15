@@ -125,7 +125,7 @@ try:
         page.on('requestfailed', lambda rq: falhas_rede.append(f"{time.strftime('%H:%M:%S')} {rq.method} {rq.url[:90]} {rq.failure}"))
         page.goto(URL)
         page.wait_for_load_state('networkidle')
-        ok('Calculadora Pecuária' in page.inner_text('h1'), 'título')
+        ok('Pesagem de Gado' in page.inner_text('h1') and page.title() == 'Pesagem Produção', 'nome do app: Pesagem Produção (antes Calculadora)')
         ok('versão 2.0.0-' in texto(page, '#rodape'), 'versão no rodapé', texto(page, '#rodape'))
         ok(page.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), 'sem rolagem para o lado')
 
@@ -321,7 +321,7 @@ try:
         page.reload()
         page.wait_for_load_state('domcontentloaded')
         page.wait_for_timeout(500)
-        ok('Calculadora Pecuária' in page.inner_text('h1'), 'abre sem internet')
+        ok('Pesagem de Gado' in page.inner_text('h1'), 'abre sem internet')
         ok(page.evaluate("getComputedStyle(document.body).fontFamily").startswith('Inter'), 'fonte da marca')
         ok(page.evaluate("document.fonts.check('16px Inter')"), 'fonte carregada sem internet')
         page.click('#pz-hist [data-hpdf]')

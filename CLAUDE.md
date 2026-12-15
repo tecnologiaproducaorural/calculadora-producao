@@ -1,4 +1,4 @@
-# Calculadora Produção: regras para mexer neste repositório
+# Pesagem Produção (antes Calculadora Produção): regras para mexer neste repositório
 
 Aplicativo da Produção Consultoria Rural (PWA: instala na tela inicial do celular e funciona sem internet),
 publicado pelo GitHub Pages em https://tecnologiaproducaorural.github.io/calculadora-producao/ .
@@ -8,6 +8,9 @@ Quem usa: técnicos e clientes da Produção, no celular, muitas vezes no curral
 Leilão e Pasto saíram da tela: o código das telas está no histórico do repositório (commit 02b7e67, versão 1.0.0) e as
 contas deles continuam em `contas.js`, testadas, sem tela. Os dados deles nos celulares ficam guardados (não apagar).
 Só voltam se a Produção pedir; as regras deles estão no fim deste arquivo.
+Nome (15/12/2026): "Pesagem Produção" no ícone, no título e no PDF; "Pesagem de Gado" no alto da tela. O endereço, o
+repositório (`calculadora-producao`), o cache do `sw.js`, as chaves dos dados (`calcProducao.*`) e o receptor do Drive
+continuam com o nome antigo de propósito: trocar quebraria os apps instalados, os dados salvos ou o envio.
 
 ## Como publicar
 - Todo commit na branch `main` roda `.github/workflows/publicar.yml`: instala as bibliotecas (versões fixas no
@@ -85,7 +88,7 @@ Se algo falhar, corrigir antes de publicar. Conta nova: teste novo em `testes/co
   saiu da tela em 15/12/2026: fica guardada, sem apagar).
   Não renomear; se mudar o formato, migrar os dados antigos (ninguém pode perder pesagem).
 - Textos da tela em português simples, para quem não é da área de tecnologia. Tela de celular enxuta e objetiva: nada
-  de texto de ajuda longo nem conta repetida à vista. Explicações vão em "Como a calculadora faz as contas".
+  de texto de ajuda longo nem conta repetida à vista. Explicações vão em "Como o app faz as contas".
 
 ## Telas que saíram em 15/12/2026 (Ágio, Leilão e Pasto): regras guardadas, caso voltem
 Tudo abaixo descreve a versão 1.0.0 (commit 02b7e67). As contas seguem em `contas.js` e nos testes das contas.
