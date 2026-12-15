@@ -73,10 +73,16 @@ Se algo falhar, corrigir antes de publicar. Conta nova: teste novo em `testes/co
   09/12/2026, depois de pesar 300 cabeças de cruzado e angus digitando a raça. O resumo da tela também mostra "Por raça".
 - Resultado do abate (`Contas.resultadoAbate`, pedido do Gustavo, 09/12/2026): lançado na pesagem finalizada, em "Pesagens
   finalizadas" > "Lançar resultado do abate". Campos (ficam em `p.abate`, como digitados): peso de carcaça TOTAL do lote
-  (kg ou @, reconhecido pelo valor com `Contas.unidadeCarcaca`), valor da @ vendida, bonificação em R$ (total do lote) e
-  cabeças abatidas (vazio = as pesadas). Rendimento = carcaça ÷ peso vivo pesado na fazenda (média × abatidas, quando são
-  menos). Valor = @ de carcaça × valor da @ + bonificação. "Atualizar PDF e enviar" refaz o PDF (quadro "RESULTADO DO
-  ABATE") e reenvia a mesma pesagem ao Drive, sem mexer na hora de fim; fechar sem enviar deixa o aviso "falta atualizar o PDF".
+  (kg ou @, reconhecido pelo valor com `Contas.unidadeCarcaca`), valor da @ vendida, bonificação em R$ (total do lote),
+  descontos em R$ (total do lote: o que o frigorífico desconta no romaneio, como Funrural e taxas; `p.abate.desc`, pedido do
+  Gustavo em 15/12/2026; com sinal de menos conta igual) e cabeças abatidas (vazio = as pesadas). Rendimento = carcaça ÷
+  peso vivo pesado na fazenda (média × abatidas, quando são menos). Valor total = @ de carcaça × valor da @ + bonificação −
+  descontos (por cabeça e por kg vivo também já sem os descontos). Bonificação negativa, de antes do campo de descontos,
+  continua valendo. "Atualizar PDF e enviar" refaz o PDF (quadro "RESULTADO DO ABATE") e reenvia a mesma pesagem ao
+  Drive, sem mexer na hora de fim; fechar sem enviar deixa o aviso "falta atualizar o PDF".
+  No Drive, a aba Pesagens ganhou a coluna "Descontos do abate (R$)" no fim; o "Valor do abate (R$)" já vem sem os
+  descontos. A coluna só é preenchida depois que o Gustavo publicar o receptor novo no Apps Script (Implantar >
+  Gerenciar implantações > editar > Nova versão); até lá o receptor antigo ignora os descontos, sem quebrar nada.
 - "Nova pesagem" deixa tudo em branco para a próxima (fazenda, técnico, balança, destino, lote, raça; data de hoje,
   rendimento 50%, separada por lote) e abre os dados da pesagem. A finalizada continua salva, como está, em "Pesagens
   finalizadas" (pedido do Gustavo, 09/12/2026). Sem finalizar, pede um segundo toque antes de apagar a atual.
