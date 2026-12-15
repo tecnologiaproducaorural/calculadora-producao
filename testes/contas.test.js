@@ -362,6 +362,21 @@ igual(C.resultadoAbate(rp, { carcaca: '1.703,16', arroba: '320', desc: '-1.234,5
 igual(C.resultadoAbate(rp, { carcaca: '1.703,16', arroba: '320' }).desc, 0, 'sem descontos');
 igual(C.resultadoAbate(rp, { carcaca: '1.703,16', arroba: '320', desc: '50.000' }).avisos.some(a => a.indexOf('passam do valor da venda') >= 0), true,
   'aviso: descontos maiores que a venda');
+// valor da venda como está na nota: por @, por kg de carcaça (valor unitário) ou o total (15/12/2026)
+igual([C.unidadeValorAbate(21.3333), C.unidadeValorAbate(320), C.unidadeValorAbate(36334.02), C.unidadeValorAbate(NaN)], ['kg', 'arr', 'total', ''],
+  'valor da venda reconhecido pelo valor: kg de carcaça, @ ou total da nota');
+ab = C.resultadoAbate(rp, { carcaca: '1.703,16', arroba: '21,3333', valorUn: 'kg' });
+perto(ab.bruto, 1703.16 * 21.3333, 1e-9, 'por kg de carcaça: venda = kg × valor (como na nota: R$ 36.334,02)');
+perto(ab.arroba, 21.3333 * 15, 1e-9, 'por kg: valor da @ = valor do kg × 15');
+igual([ab.kgCarc, ab.valorUn], [21.3333, 'kg'], 'por kg: o valor digitado');
+ab = C.resultadoAbate(rp, { carcaca: '1.703,16', arroba: '36.334,02', valorUn: 'total', bonif: '500', desc: '1.234,56' });
+igual(ab.bruto, 36334.02, 'total da nota: a venda é o próprio total');
+perto(ab.arroba, 36334.02 / 113.544, 1e-9, 'total da nota: valor da @ calculado');
+perto(ab.total, 36334.02 + 500 - 1234.56, 1e-9, 'total da nota + bonificação − descontos');
+igual(C.resultadoAbate(rp, { carcaca: '1.703,16', arroba: '320' }).valorUn, 'arr', 'sem a forma do valor (dados de antes): por @');
+igual(C.resultadoAbate(rp, { carcaca: '1.703,16', arroba: '320' }).arroba, 320, 'por @: o valor digitado, sem arredondar');
+igual(C.resultadoAbate(rp, { carcaca: '1.703,16', arroba: '3.633', valorUn: 'total' }).avisos.some(a => a.indexOf('fora do comum') >= 0), true,
+  'aviso: total da nota que dá uma @ fora do comum');
 igual([C.unidadeCarcaca(1703.16, 3154), C.unidadeCarcaca(113.54, 3154), C.unidadeCarcaca(22.7, 3154), C.unidadeCarcaca(NaN, 3154)], ['kg', 'arr', '', ''],
   'peso de carcaça total: kg ou @ pelo valor');
 
